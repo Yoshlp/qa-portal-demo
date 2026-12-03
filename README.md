@@ -2,13 +2,15 @@
 
 A quality-assurance portal for underwriting teams. Reviewers audit deals prepared by analysts, log any errors, and the portal turns those reviews into dashboards, KPIs, scorecards and exportable reports.
 
+**▶ Live demo: [qa-portal-demo.vercel.app](https://qa-portal-demo.vercel.app)** — click any demo account to sign in.
+
 > **This is a demo with sample data only.** All names, clients and deals are fictional. The production version of this system was built for a real underwriting operation and was later migrated into the company's internal CRM, where it continued to grow with new features.
 
 ![Accuracy dashboard](docs/screenshots/04-accuracy-dashboard.png)
 
 ## Try it in 30 seconds
 
-1. Run it (see below) or open the live demo link.
+1. Open the [live demo](https://qa-portal-demo.vercel.app), or run it locally (see below).
 2. On the sign-in screen, click one of the demo accounts. No password needed.
 3. Follow the **welcome tour**. Every page also has a **"How this page works"** panel with things to try.
 
