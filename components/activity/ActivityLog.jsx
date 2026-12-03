@@ -178,7 +178,7 @@ function ExceptionRequestsTab() {
                 className="btn btn-sm btn-primary"
                 onClick={() => resolve(e.id, 'approved')}
                 disabled={resolving === e.id}
-                style={{ background: '#059669', borderColor: '#059669' }}>
+                style={{ background: 'var(--ok)', borderColor: 'var(--ok)' }}>
                 {resolving === e.id ? '...' : 'Approve'}
               </button>
               <button
@@ -320,7 +320,7 @@ function ChallengeRequestsTab() {
               <div style={{ display: 'flex', gap: 6 }}>
                 <button className="btn btn-sm" disabled={resolving === c.id}
                   onClick={() => openResolve(c, 'approved')}
-                  style={{ background: '#059669', borderColor: '#059669', color: '#fff' }}>
+                  style={{ background: 'var(--ok)', borderColor: 'var(--ok)', color: 'var(--surface)' }}>
                   Approve
                 </button>
                 <button className="btn btn-sm btn-danger"
@@ -350,7 +350,7 @@ function ChallengeRequestsTab() {
   return (
     <div>
       <div style={{ fontWeight: 600, fontSize: 14, color: 'var(--text1)', marginBottom: '.75rem' }}>
-        Pending challenges
+        Pending disputes
         {pending.length > 0 && (
           <span style={{ marginLeft: 8, fontSize: 11, background: 'var(--warn-soft)', color: 'var(--warn)',
             padding: '2px 8px', borderRadius: 999, fontWeight: 600 }}>
@@ -379,7 +379,7 @@ function ChallengeRequestsTab() {
             <>
               <button className="btn btn-primary" onClick={confirmResolve} disabled={saving}
                 style={resolveModal.action === 'approved'
-                  ? { background: '#059669', borderColor: '#059669' }
+                  ? { background: 'var(--ok)', borderColor: 'var(--ok)' }
                   : { background: 'var(--bad)', borderColor: 'var(--bad)' }}>
                 {saving ? 'Saving...' : resolveModal.isEdit ? 'Update decision' : resolveModal.action === 'approved' ? 'Confirm approval' : 'Confirm rejection'}
               </button>
@@ -399,9 +399,9 @@ function ChallengeRequestsTab() {
                   onClick={() => setResolveModal(m => ({ ...m, action: 'approved' }))}
                   style={{
                     padding: '6px 18px', borderRadius: 6, fontWeight: 600, fontSize: 13, cursor: 'pointer',
-                    background: resolveModal.action === 'approved' ? '#059669' : 'var(--bg3)',
-                    color: resolveModal.action === 'approved' ? '#fff' : 'var(--text2)',
-                    border: resolveModal.action === 'approved' ? '2px solid #059669' : '2px solid var(--border)',
+                    background: resolveModal.action === 'approved' ? 'var(--ok)' : 'var(--bg3)',
+                    color: resolveModal.action === 'approved' ? 'var(--surface)' : 'var(--text2)',
+                    border: resolveModal.action === 'approved' ? '2px solid var(--ok)' : '2px solid var(--border)',
                   }}>
                   Approve
                 </button>
@@ -410,7 +410,7 @@ function ChallengeRequestsTab() {
                   style={{
                     padding: '6px 18px', borderRadius: 6, fontWeight: 600, fontSize: 13, cursor: 'pointer',
                     background: resolveModal.action === 'rejected' ? 'var(--bad)' : 'var(--bg3)',
-                    color: resolveModal.action === 'rejected' ? '#fff' : 'var(--text2)',
+                    color: resolveModal.action === 'rejected' ? 'var(--surface)' : 'var(--text2)',
                     border: resolveModal.action === 'rejected' ? '2px solid #c0392b' : '2px solid var(--border)',
                   }}>
                   Reject
@@ -596,7 +596,7 @@ export default function ActivityLog() {
             style={{ position: 'relative' }}>
             Exception requests
             {pendingExceptions > 0 && (
-              <span style={{ marginLeft: 6, fontSize: 10, background: 'var(--warn)', color: '#fff',
+              <span style={{ marginLeft: 6, fontSize: 10, background: 'var(--warn)', color: 'var(--surface)',
                 padding: '1px 6px', borderRadius: 999, fontWeight: 700 }}>
                 {pendingExceptions}
               </span>
@@ -608,7 +608,7 @@ export default function ActivityLog() {
             style={{ position: 'relative' }}>
             Disputed reviews
             {pendingChallenges > 0 && (
-              <span style={{ marginLeft: 6, fontSize: 10, background: 'var(--warn)', color: '#fff',
+              <span style={{ marginLeft: 6, fontSize: 10, background: 'var(--warn)', color: 'var(--surface)',
                 padding: '1px 6px', borderRadius: 999, fontWeight: 700 }}>
                 {pendingChallenges}
               </span>

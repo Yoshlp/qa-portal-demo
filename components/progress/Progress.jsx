@@ -4,7 +4,7 @@ import { useData } from '../../hooks/useData';
 import { fmtD, ini } from '../../lib/constants';
 import SearchableDropdown from '../ui/SearchableDropdown';
 
-const PERIOD_COLORS = ['#1D5C4F', '#B5482E', '#C9A25A', '#4E7FA0', '#8DB5A6', '#9B6B9E'];
+const PERIOD_COLORS = ['#2F8571', '#C0583C', '#A9802F', '#4E7FA0', '#6C9F92', '#9B6B9E'];
 const PERIOD_LABELS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 const STORAGE_KEY   = 'qa_progress_config';
 const PRESETS_KEY   = 'qa_progress_presets';
@@ -157,7 +157,7 @@ function PresetModal({ analystNames, onSave, onClose, initialPreset }) {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '.6rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <label style={{ margin: 0, fontSize: 11, fontWeight: 700, color: 'var(--text4)', letterSpacing: '.5px' }}>Analysts</label>
-            {selected.size > 0 && <span style={{ background: '#1D5C4F', color: '#fff', borderRadius: 10, padding: '1px 8px', fontSize: 11, fontWeight: 700 }}>{selected.size} selected</span>}
+            {selected.size > 0 && <span style={{ background: 'var(--accent)', color: 'var(--surface)', borderRadius: 10, padding: '1px 8px', fontSize: 11, fontWeight: 700 }}>{selected.size} selected</span>}
           </div>
           <div style={{ display: 'flex', gap: 5 }}>
             <button className="btn btn-sm" onClick={() => setSelected(new Set(analystNames))} style={{ fontSize: 11 }}>All</button>
@@ -168,8 +168,8 @@ function PresetModal({ analystNames, onSave, onClose, initialPreset }) {
         <div style={{ flex: 1, overflowY: 'auto', minHeight: 160, border: '1px solid var(--border)', borderRadius: 8, padding: '.35rem', marginBottom: '1.4rem', display: 'flex', flexDirection: 'column', gap: 2 }}>
           {filtered.length === 0 && <div style={{ padding: '1.25rem', fontSize: 13, color: 'var(--text4)', textAlign: 'center' }}>No analysts match &ldquo;{search}&rdquo;</div>}
           {filtered.map(a => (
-            <label key={a} style={{ display: 'flex', alignItems: 'center', gap: 9, padding: '6px 10px', borderRadius: 6, cursor: 'pointer', fontSize: 13, background: selected.has(a) ? 'rgba(29,92,79,0.08)' : 'transparent', color: selected.has(a) ? '#1D5C4F' : 'var(--text2)', fontWeight: selected.has(a) ? 600 : 400, transition: 'background .1s', userSelect: 'none' }}>
-              <input type="checkbox" checked={selected.has(a)} onChange={() => toggle(a)} style={{ accentColor: '#1D5C4F', flexShrink: 0, width: 15, height: 15 }} />
+            <label key={a} style={{ display: 'flex', alignItems: 'center', gap: 9, padding: '6px 10px', borderRadius: 6, cursor: 'pointer', fontSize: 13, background: selected.has(a) ? 'rgba(var(--accent-rgb),0.08)' : 'transparent', color: selected.has(a) ? 'var(--accent)' : 'var(--text2)', fontWeight: selected.has(a) ? 600 : 400, transition: 'background .1s', userSelect: 'none' }}>
+              <input type="checkbox" checked={selected.has(a)} onChange={() => toggle(a)} style={{ accentColor: 'var(--accent)', flexShrink: 0, width: 15, height: 15 }} />
               {a}
             </label>
           ))}
@@ -415,8 +415,8 @@ export default function Progress() {
                 style={{
                   fontWeight:  activePresetId === p.id ? 700 : 400,
                   background:  activePresetId === p.id ? 'var(--bg5)' : undefined,
-                  borderColor: activePresetId === p.id ? '#1D5C4F' : undefined,
-                  color:       activePresetId === p.id ? '#1D5C4F' : undefined,
+                  borderColor: activePresetId === p.id ? 'var(--accent)' : undefined,
+                  color:       activePresetId === p.id ? 'var(--accent)' : undefined,
                   borderRadius: '7px 0 0 7px',
                 }}
               >
@@ -506,16 +506,16 @@ export default function Progress() {
                   <div className="av" style={{ width: 36, height: 36, fontSize: 13 }}>{ini(c.analyst)}</div>
                   <div style={{ fontWeight: 600, color: 'var(--text1)' }}>{c.analyst}</div>
                   
-                  {override && <span style={{ fontSize: 10, background: '#e65100', color: '#fff', borderRadius: 10, padding: '1px 8px', fontWeight: 700 }}>Custom dates</span>}
+                  {override && <span style={{ fontSize: 10, background: 'var(--warn)', color: 'var(--surface)', borderRadius: 10, padding: '1px 8px', fontWeight: 700 }}>Custom dates</span>}
                   {c.diff !== null && <span style={{ marginLeft: 'auto', fontSize: 13, fontWeight: 600, color: dl.color }}>{dl.text}</span>}
                   <button
                     className="btn btn-sm"
                     style={{
                       padding: '4px 10px', fontWeight: 600,
                       marginLeft: c.diff === null ? 'auto' : undefined,
-                      background: override ? 'rgba(230,81,0,0.1)' : 'rgba(29,92,79,0.08)',
-                      color:      override ? '#e65100'            : '#1D5C4F',
-                      border:     override ? '1px solid rgba(230,81,0,0.35)' : '1px solid rgba(29,92,79,0.3)',
+                      background: override ? 'rgba(230,81,0,0.1)' : 'rgba(var(--accent-rgb),0.08)',
+                      color:      override ? '#e65100'            : 'var(--accent)',
+                      border:     override ? '1px solid rgba(230,81,0,0.35)' : '1px solid rgba(var(--accent-rgb),0.3)',
                     }}
                     onClick={() => toggleAnalystOverride(c.analyst)}
                   >
