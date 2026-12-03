@@ -429,9 +429,12 @@ tr.row-pick.picked td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
 /* Dashboard motion */
 .grow-bar{transition:width .6s cubic-bezier(.2,.8,.2,1),background .3s;animation:grow-in .7s cubic-bezier(.2,.8,.2,1) both;transform-origin:left}
 @keyframes grow-in{from{transform:scaleX(0)}to{transform:scaleX(1)}}
-.page.active .metric,.page.active .card{animation:rise .38s cubic-bezier(.2,.8,.2,1) both}
+.page.active .metric,.page.active .card{animation:rise .38s cubic-bezier(.2,.8,.2,1) backwards}
 .page.active .grid4 .metric:nth-child(2){animation-delay:.05s}.page.active .grid4 .metric:nth-child(3){animation-delay:.1s}.page.active .grid4 .metric:nth-child(4){animation-delay:.15s}
 @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 .metric{transition:transform .18s,box-shadow .18s,border-color .18s}
 .metric:hover{transform:translateY(-2px);box-shadow:0 8px 20px -10px rgba(10,30,24,.3);border-color:rgba(var(--accent-rgb),.35)}
 @media (prefers-reduced-motion:reduce){.grow-bar,.page.active .metric,.page.active .card{animation:none!important}}
+
+/* An open dropdown must sit above the cards that follow it */
+.card:has(.sdw.is-open),.metric:has(.sdw.is-open){position:relative;z-index:30}
