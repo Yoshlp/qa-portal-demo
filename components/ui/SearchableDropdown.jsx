@@ -1,5 +1,5 @@
 'use client';
-import { useState, useEffect, useRef, useId, useMemo } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef, useId, useMemo } from 'react';
 
 // Modern dropdown used everywhere in the portal.
 // options: strings, or { value, label } objects.
@@ -33,6 +33,8 @@ export default function SearchableDropdown({
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [hi, setHi] = useState(0);
+  const [up, setUp] = useState(false);
+  const [pill, setPill] = useState({ top: 0, h: 0, on: false });
   const wrapRef = useRef(null);
   const inputRef = useRef(null);
   const listRef = useRef(null);
@@ -68,10 +70,20 @@ export default function SearchableDropdown({
 
   useEffect(() => { setHi(0); }, [search]);
 
-  useEffect(() => {
+  // Open upward when there is no room below the button
+  useLayoutEffect(() => {
+    if (!open || !wrapRef.current) return;
+    const r = wrapRef.current.getBoundingClientRect();
+    setUp(window.innerHeight - r.bottom < 340 && r.top > window.innerHeight - r.bottom);
+  }, [open]);
+
+  // Slide one highlight pill between rows instead of repainting each row
+  useLayoutEffect(() => {
     const el = listRef.current?.querySelector(`[data-i="${hi}"]`);
-    el?.scrollIntoView({ block: 'nearest' });
-  }, [hi]);
+    if (!el) { setPill(p => ({ ...p, on: false })); return; }
+    el.scrollIntoView({ block: 'nearest' });
+    setPill({ top: el.offsetTop, h: el.offsetHeight, on: true });
+  }, [hi, open, items]);
 
   function close() { setOpen(false); setSearch(''); }
   function pick(v) { close(); onChange?.(v); btnRef.current?.focus(); }
@@ -109,7 +121,7 @@ export default function SearchableDropdown({
       )}
 
       {open && (
-        <div className="sd-panel open" onKeyDown={onKey}>
+        <div className={`sd-panel open${up ? ' up' : ''}`} onKeyDown={onKey}>
           {showSearch && (
             <div className="sd-search-wrap">
               <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.8" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="M10.6 10.6L14 14" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
@@ -124,9 +136,13 @@ export default function SearchableDropdown({
                 aria-controls={listId}
                 aria-activedescendant={`${listId}-${hi}`}
               />
+              {search
+                ? <button type="button" className="sd-search-x" aria-label="Clear search" onMouseDown={e => { e.preventDefault(); setSearch(''); inputRef.current?.focus(); }}>×</button>
+                : <span className="sd-count">{opts.length}</span>}
             </div>
           )}
           <div className="sd-list" id={listId} role="listbox" ref={listRef} tabIndex={-1}>
+            {pill.on && <div className="sd-pill" style={{ transform: `translateY(${pill.top}px)`, height: pill.h }} />}
             {items.length === 0 && <div className="sd-empty">No matches for “{search}”</div>}
             {items.map((o, i) => {
               const sel = o.value === String(value ?? '');
@@ -138,6 +154,7 @@ export default function SearchableDropdown({
                   role="option"
                   aria-selected={sel}
                   className={`sd-item${sel ? ' sel' : ''}${i === hi ? ' hi' : ''}${o.blank ? ' blank' : ''}`}
+                  style={{ '--d': `${Math.min(i, 9) * 22}ms` }}
                   onMouseEnter={() => setHi(i)}
                   onMouseDown={e => { e.preventDefault(); pick(o.value); }}
                 >
@@ -146,6 +163,11 @@ export default function SearchableDropdown({
                 </div>
               );
             })}
+          </div>
+          <div className="sd-foot" aria-hidden="true">
+            <span><kbd>↑</kbd><kbd>↓</kbd> navigate</span>
+            <span><kbd>↵</kbd> select</span>
+            <span><kbd>esc</kbd> close</span>
           </div>
         </div>
       )}

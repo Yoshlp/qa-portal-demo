@@ -7,6 +7,7 @@ import { logActivity } from '../../lib/activity';
 import { localDateStr, fmtD, SUBMISSION_TYPES } from '../../lib/constants';
 import SearchableDropdown from '../ui/SearchableDropdown';
 import Chart from '../ui/Chart';
+import CountUp from '../ui/CountUp';
 import Modal from '../ui/Modal';
 import { toast } from '../ui/Toast';
 import { AXIS, yAxis } from '../../lib/chartTheme';
@@ -100,6 +101,16 @@ export default function Overview({ openEdit }) {
     return true;
   }), [S.deals, range.from, range.to, tl, analyst, client, type]);
 
+  // Same filters except the analyst, so the ranking table keeps showing everyone
+  const peers = useMemo(() => analyst ? S.deals.filter(d => {
+    if (range.from && d.date < range.from) return false;
+    if (range.to && d.date > range.to) return false;
+    if (tl && d.tl !== tl) return false;
+    if (client && d.client !== client) return false;
+    if (type && d.submissionType !== type) return false;
+    return true;
+  }) : filtered, [S.deals, filtered, range.from, range.to, tl, analyst, client, type]);
+
   // Same filters, previous period of equal length (for the deltas)
   const previous = useMemo(() => {
     if (!range.from) return null;
@@ -115,7 +126,7 @@ export default function Overview({ openEdit }) {
     return rows.length ? rows : null;
   }, [S.deals, range.from, range.to, tl, analyst, client, type]);
 
-  function stats(rows) {
+  function statsOf(rows) {
     const total  = rows.length;
     const issues = rows.filter(d => d.accStatus === 'Issue Found').length;
     const high   = rows.filter(d => d.accImpact === 'High').length;
@@ -123,8 +134,8 @@ export default function Overview({ openEdit }) {
     const mins   = timed.length ? timed.reduce((s, d) => s + d.handleMins, 0) / timed.length : null;
     return { total, issues, high, rate: pct(issues, total), mins };
   }
-  const cur  = stats(filtered);
-  const prev = previous ? stats(previous) : null;
+  const cur  = useMemo(() => statsOf(filtered), [filtered]);
+  const prev = useMemo(() => previous ? statsOf(previous) : null, [previous]);
 
   // Weekly trend
   const weekly = useMemo(() => {
@@ -149,7 +160,7 @@ export default function Overview({ openEdit }) {
   // Per analyst
   const analysts = useMemo(() => {
     const map = {};
-    filtered.forEach(d => {
+    peers.forEach(d => {
       const a = map[d.analyst] = map[d.analyst] || { name: d.analyst, total: 0, issues: 0, high: 0, mins: 0, timed: 0 };
       a.total++;
       if (d.accStatus === 'Issue Found') a.issues++;
@@ -158,7 +169,7 @@ export default function Overview({ openEdit }) {
     });
     return Object.values(map).map(a => ({ ...a, rate: pct(a.issues, a.total), avgMins: a.timed ? a.mins / a.timed : null }))
       .sort((a, b) => b.rate - a.rate);
-  }, [filtered]);
+  }, [peers]);
 
   // Per client
   const clients = useMemo(() => {
@@ -230,33 +241,40 @@ export default function Overview({ openEdit }) {
               onClick={() => { setPeriod(p.id); setPage(1); }}>{p.label}</button>
           ))}
         </div>
-        <div style={{ width: 180 }}><SearchableDropdown options={tlOpts} value={tl} onChange={v => { setTl(v); setPage(1); }} placeholder="All team leaders" allowBlank blankLabel="All team leaders" /></div>
-        <div style={{ width: 180 }}><SearchableDropdown options={analystOpts} value={analyst} onChange={v => { setAnalyst(v); setPage(1); }} placeholder="All analysts" allowBlank blankLabel="All analysts" /></div>
-        <div style={{ width: 190 }}><SearchableDropdown options={clientOpts} value={client} onChange={v => { setClient(v); setPage(1); }} placeholder="All clients" allowBlank blankLabel="All clients" /></div>
-        <div style={{ width: 180 }}><SearchableDropdown ariaLabel="Review type" options={SUBMISSION_TYPES.map(t => t.name)} value={type} onChange={v => { setType(v); setPage(1); }} placeholder="All review types" allowBlank blankLabel="All review types" /></div>
+        <div style={{ flex: '1 1 150px', minWidth: 150, maxWidth: 220 }}><SearchableDropdown options={tlOpts} value={tl} onChange={v => { setTl(v); setPage(1); }} placeholder="All team leaders" allowBlank blankLabel="All team leaders" /></div>
+        <div style={{ flex: '1 1 150px', minWidth: 150, maxWidth: 220 }}><SearchableDropdown options={analystOpts} value={analyst} onChange={v => { setAnalyst(v); setPage(1); }} placeholder="All analysts" allowBlank blankLabel="All analysts" /></div>
+        <div style={{ flex: '1 1 150px', minWidth: 150, maxWidth: 220 }}><SearchableDropdown options={clientOpts} value={client} onChange={v => { setClient(v); setPage(1); }} placeholder="All clients" allowBlank blankLabel="All clients" /></div>
+        <div style={{ flex: '1 1 150px', minWidth: 150, maxWidth: 220 }}><SearchableDropdown ariaLabel="Review type" options={SUBMISSION_TYPES.map(t => t.name)} value={type} onChange={v => { setType(v); setPage(1); }} placeholder="All review types" allowBlank blankLabel="All review types" /></div>
         {anyFilter && <button className="btn btn-ghost btn-sm" onClick={resetFilters}>Clear filters</button>}
       </div>
+
+      {analyst && (
+        <div className="filter-note">
+          <span>Showing only <b>{analyst}</b>. The numbers, charts and cases below are for this analyst.</span>
+          <button className="btn btn-ghost btn-sm" onClick={() => { setAnalyst(''); setPage(1); }}>Show everyone</button>
+        </div>
+      )}
 
       {/* ── Headline numbers ── */}
       <div className="grid4" style={{ marginBottom: 16 }}>
         <div className="metric">
           <div className="metric-label">Cases reviewed</div>
-          <div className="metric-val">{cur.total.toLocaleString()}</div>
+          <div className="metric-val"><CountUp value={cur.total} /></div>
           {prev && <Delta now={cur.total} prev={prev.total} />}
         </div>
         <div className="metric">
           <div className="metric-label">Issue rate <span style={{ color: 'var(--text5)' }}>(target {TARGET}% or less)</span></div>
-          <div className="metric-val" style={{ color: rateTone(cur.rate) }}>{cur.rate}%</div>
+          <div className="metric-val" style={{ color: rateTone(cur.rate) }}><CountUp value={cur.rate} />%</div>
           {prev ? <Delta now={cur.rate} prev={prev.rate} invert unit=" pts" /> : <span className="metric-sub">{cur.issues} cases with issues</span>}
         </div>
         <div className="metric">
           <div className="metric-label">High-impact issues</div>
-          <div className="metric-val">{cur.high}</div>
+          <div className="metric-val"><CountUp value={cur.high} /></div>
           <span className="metric-sub">{pct(cur.high, cur.total)}% of reviewed cases</span>
         </div>
         <div className="metric">
           <div className="metric-label">Avg handling time</div>
-          <div className="metric-val">{cur.mins ? Math.round(cur.mins) : '—'}<span style={{ fontSize: 15, fontWeight: 500, color: 'var(--muted)', marginLeft: 4 }}>min</span></div>
+          <div className="metric-val">{cur.mins ? <CountUp value={Math.round(cur.mins)} /> : '—'}<span style={{ fontSize: 15, fontWeight: 500, color: 'var(--muted)', marginLeft: 4 }}>min</span></div>
           <span className="metric-sub">From the case management system</span>
         </div>
       </div>
@@ -313,7 +331,7 @@ export default function Overview({ openEdit }) {
                     <span className="num" style={{ color: 'var(--muted)' }}>{n} <span style={{ color: 'var(--text5)' }}>({pct(n, cur.issues)}%)</span></span>
                   </div>
                   <div className="pbar" style={{ height: 8, marginTop: 0 }}>
-                    <div className="pfill" style={{ width: `${pct(n, byType[0][1])}%`, background: 'var(--accent)' }} />
+                    <div className="pfill grow-bar" style={{ width: `${pct(n, byType[0][1])}%`, background: 'var(--accent)' }} />
                   </div>
                 </div>
               ))}
@@ -327,7 +345,7 @@ export default function Overview({ openEdit }) {
         <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
           <div style={{ padding: '18px 20px 6px' }}>
             <div className="card-title" style={{ marginBottom: 4 }}>Analysts</div>
-            <div style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 10 }}>Sorted by issue rate. The marker on each bar is the {TARGET}% target.</div>
+            <div style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 10 }}>Sorted by issue rate. The marker on each bar is the {TARGET}% target. Click an analyst to filter the dashboard.</div>
           </div>
           <div className="table-wrap">
             <table>
@@ -337,14 +355,14 @@ export default function Overview({ openEdit }) {
               </tr></thead>
               <tbody>
                 {analysts.map(a => (
-                  <tr key={a.name} style={{ cursor: 'pointer' }} onClick={() => { setAnalyst(a.name); setPage(1); }} title={`Filter by ${a.name}`}>
+                  <tr key={a.name} className={`row-pick${analyst === a.name ? ' picked' : ''}`} onClick={() => { setAnalyst(analyst === a.name ? '' : a.name); setPage(1); }} title={analyst === a.name ? 'Click to clear this filter' : `Filter the dashboard by ${a.name}`}>
                     <td style={{ fontWeight: 500 }}>{a.name}</td>
                     <td className="num">{a.total}</td>
                     <td className="num">{a.issues}</td>
                     <td>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                         <div style={{ position: 'relative', flex: 1, height: 8, background: 'var(--bg5)', borderRadius: 999 }}>
-                          <div style={{ width: `${Math.min(a.rate * 2, 100)}%`, height: '100%', borderRadius: 999, background: rateTone(a.rate) }} />
+                          <div className="grow-bar" style={{ width: `${Math.min(a.rate * 2, 100)}%`, height: '100%', borderRadius: 999, background: rateTone(a.rate) }} />
                           <div style={{ position: 'absolute', left: `${TARGET * 2}%`, top: -3, bottom: -3, width: 2, background: 'var(--ink)', opacity: .35 }} />
                         </div>
                         <span className="num" style={{ width: 38, fontWeight: 600, color: rateTone(a.rate) }}>{a.rate}%</span>

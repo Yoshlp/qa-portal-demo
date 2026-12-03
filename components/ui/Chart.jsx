@@ -16,24 +16,34 @@ export default function Chart({ build, deps = [], height = 240, label }) {
     return () => obs.disconnect();
   }, []);
 
+  // Theme changes rebuild the chart; data changes update it in place so bars and lines animate
+  const builtTheme = useRef(-1);
   useEffect(() => {
     let cancelled = false;
     import('chart.js/auto').then(({ default: ChartJS }) => {
       if (cancelled || !canvasRef.current) return;
       const p = applyDefaults(ChartJS);
-      if (chartRef.current) { chartRef.current.destroy(); chartRef.current = null; }
       const cfg = build(p);
       if (!cfg) return;
+      const existing = chartRef.current;
+      if (existing && builtTheme.current === themeTick && existing.config.type === cfg.type) {
+        existing.data.labels = cfg.data.labels;
+        existing.data.datasets = cfg.data.datasets.map((ds, i) => Object.assign(existing.data.datasets[i] || {}, ds));
+        existing.data.datasets.length = cfg.data.datasets.length;
+        existing.options.scales = cfg.options?.scales ?? existing.options.scales;
+        existing.update();
+        return;
+      }
+      if (existing) { existing.destroy(); chartRef.current = null; }
+      builtTheme.current = themeTick;
       chartRef.current = new ChartJS(canvasRef.current, {
         ...cfg,
-        options: { responsive: true, maintainAspectRatio: false, animation: { duration: 250 }, ...cfg.options },
+        options: { responsive: true, maintainAspectRatio: false, animation: { duration: 600, easing: 'easeOutQuart' }, ...cfg.options },
       });
     });
-    return () => {
-      cancelled = true;
-      if (chartRef.current) { chartRef.current.destroy(); chartRef.current = null; }
-    };
+    return () => { cancelled = true; };
   }, [themeTick, ...deps]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => { chartRef.current?.destroy(); chartRef.current = null; }, []);
 
   return (
     <div style={{ height, position: 'relative' }}>
