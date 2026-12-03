@@ -53,7 +53,7 @@ function IssueTypeList({ section }) {
 
     setSaving(false);
     setModal(false);
-    toast(nameChanged ? 'Saved and updated all deals.' : 'Saved.', 'ok');
+    toast(nameChanged ? 'Saved. Past reviews were updated too.' : 'Saved.', 'ok');
     loadAll(false);
   }
 
@@ -71,8 +71,8 @@ function IssueTypeList({ section }) {
     <>
       <div className="card">
         <div className="sh" style={{ marginBottom: '.75rem' }}>
-          <div style={{ fontSize: 14, fontWeight: 500 }}>{label} issue types</div>
-          <button className="btn btn-sm btn-primary" onClick={openAdd}>+ Add type</button>
+          <div style={{ fontSize: 14, fontWeight: 500 }}>Issue types reviewers can choose</div>
+          <button className="btn btn-sm btn-primary" onClick={openAdd}>Add issue type</button>
         </div>
 
         {arr.length === 0 ? (
@@ -86,9 +86,6 @@ function IssueTypeList({ section }) {
                   <span className={`badge ${t.suggestedImpact === 'High' ? 'b-red' : t.suggestedImpact === 'Medium' ? 'b-amber' : t.suggestedImpact === 'Low' ? 'b-green' : 'b-gray'}`}>
                     {t.suggestedImpact}
                   </span>
-                )}
-                {t.isLoginIssue && (
-                  <span className="badge b-teal">Login Issue</span>
                 )}
               </div>
               <div style={{ fontSize: 12, color: 'var(--text4)' }}>{t.desc || 'No description.'}</div>
@@ -104,7 +101,7 @@ function IssueTypeList({ section }) {
       <Modal
         open={modal}
         onClose={() => setModal(false)}
-        title={`${editing ? 'Edit' : 'Add'} ${label.toLowerCase()} issue type`}
+        title={editing ? 'Edit issue type' : 'Add issue type'}
         footer={
           <>
             <button className="btn btn-primary" onClick={save} disabled={saving}>
@@ -118,26 +115,13 @@ function IssueTypeList({ section }) {
         <input value={name} onChange={e => setName(e.target.value)} placeholder="Issue type name" />
         <label>Suggested impact level</label>
         <select value={suggestedImpact} onChange={e => setSuggested(e.target.value)}>
-          <option value="">— No suggestion —</option>
+          <option value="">No suggestion</option>
           <option value="Low">Low</option>
           <option value="Medium">Medium</option>
           <option value="High">High</option>
-          <option value="N/A">N/A</option>
         </select>
         <label>Description / guidance</label>
         <textarea value={desc} onChange={e => setDesc(e.target.value)} placeholder="Explain when to use this type and what to look for…" rows={3} />
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 8 }}>
-          <input
-            type="checkbox"
-            id="isLoginIssue"
-            checked={isLoginIssue}
-            onChange={e => setIsLoginIssue(e.target.checked)}
-            style={{ width: 16, height: 16, cursor: 'pointer' }}
-          />
-          <label htmlFor="isLoginIssue" style={{ margin: 0, cursor: 'pointer', fontSize: 13, color: 'var(--text2)' }}>
-            Login Issue — only visible when submission type is <strong>Login QA</strong>
-          </label>
-        </div>
       </Modal>
     </>
   );
@@ -228,7 +212,7 @@ function UsersList() {
     <>
       <div className="sh" style={{ marginBottom: '.5rem' }}>
         <div style={{ fontSize: 14, fontWeight: 500 }}>Portal users</div>
-        <button className="btn btn-sm btn-primary" onClick={openAdd}>+ Add user</button>
+        <button className="btn btn-sm btn-primary" onClick={openAdd}>Add user</button>
       </div>
 
       <div className="card" style={{ padding: 0 }}>
@@ -259,19 +243,13 @@ function UsersList() {
                       : <span className="badge b-gray">User</span>}
                   </td>
                   <td>
-                    {u.department === 'Logins QA'
-                      ? <span className="badge b-teal">Logins QA</span>
-                      : (u.department || 'QA') === 'Logins'
-                      ? <span className="badge b-amber">Logins</span>
-                      : u.department === 'Management'
+                    {u.department === 'Management'
                       ? <span className="badge b-purple">Management</span>
-                      : u.department === 'Hybrid'
-                      ? <span className="badge b-green">Hybrid</span>
                       : <span className="badge b-gray">QA</span>}
                   </td>
                   <td>
                     {u.canApproveExceptions
-                      ? <span className="badge" style={{ background: '#ede9fe', color: '#5b21b6', border: '1px solid #c4b5fd' }}>Exception approver</span>
+                      ? <span className="badge b-purple">Can approve</span>
                       : <span style={{ fontSize: 12, color: 'var(--text4)' }}>—</span>}
                   </td>
                   <td>
@@ -319,16 +297,16 @@ function UsersList() {
         {role !== 'viewer' && (<>
         <label>Department</label>
         <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
-          {['QA', 'Logins', 'Hybrid', 'Management', 'Logins QA'].map(d => (
+          {['QA', 'Management'].map(d => (
             <button
               key={d}
               type="button"
               onClick={() => setDept(d)}
               style={{
                 flex: 1, padding: '8px 0', borderRadius: 8, fontFamily: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer', transition: 'all .15s',
-                border: `2px solid ${department === d ? '#1a56db' : 'var(--border2)'}`,
-                background: department === d ? 'rgba(26,86,219,0.08)' : 'var(--bg2)',
-                color: department === d ? '#1a56db' : 'var(--text3)',
+                border: `2px solid ${department === d ? 'var(--accent)' : 'var(--border2)'}`,
+                background: department === d ? 'var(--accent-soft)' : 'var(--surface)',
+                color: department === d ? 'var(--accent)' : 'var(--text3)',
               }}
             >
               {d}
@@ -337,7 +315,7 @@ function UsersList() {
         </div>
         </>)}
         <div style={{ marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid var(--border3)' }}>
-          <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text4)', textTransform: 'uppercase', letterSpacing: '.3px', marginBottom: '.5rem' }}>
+          <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text4)', letterSpacing: '.3px', marginBottom: '.5rem' }}>
             Permissions
           </div>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '.5rem .75rem', background: 'var(--bg2)', borderRadius: 8 }}>
@@ -396,12 +374,11 @@ function UsersList() {
 
 // ── Main Settings Component ──────────────────────────
 export default function Settings() {
-  const [tab, setTab] = useState('acc-it');
+  const [tab, setTab] = useState('users');
 
   const tabs = [
-    { id: 'acc-it', label: 'Accuracy issue types' },
-    { id: 'q-it',   label: 'Quality issue types' },
     { id: 'users',  label: 'Users' },
+    { id: 'acc-it', label: 'Issue types' },
   ];
 
   return (
@@ -421,7 +398,6 @@ export default function Settings() {
       </div>
 
       {tab === 'acc-it' && <IssueTypeList section="accuracy" />}
-      {tab === 'q-it'   && <IssueTypeList section="quality" />}
       {tab === 'users'  && <UsersList />}
     </>
   );

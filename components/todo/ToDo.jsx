@@ -71,7 +71,7 @@ export default function ToDo() {
           <div style={{ flex: '1 1 280px' }}>
             <label htmlFor="todo-text">New task</label>
             <input id="todo-text" value={text} onChange={e => setText(e.target.value)}
-              onKeyDown={e => e.key === 'Enter' && add()} placeholder="e.g. Review Kevin Park's deals from yesterday" />
+              onKeyDown={e => e.key === 'Enter' && add()} placeholder="For example: review Kevin Park's cases from yesterday" />
           </div>
           <div>
             <label htmlFor="todo-due">Due date</label>

@@ -4,7 +4,7 @@ import { useData } from '../../hooks/useData';
 import { fmtD, ini } from '../../lib/constants';
 import SearchableDropdown from '../ui/SearchableDropdown';
 
-const PERIOD_COLORS = ['#1a56db', '#c0392b', '#2e7d32', '#e65100', '#6b21a8', '#854f0b'];
+const PERIOD_COLORS = ['#1D5C4F', '#B5482E', '#C9A25A', '#4E7FA0', '#8DB5A6', '#9B6B9E'];
 const PERIOD_LABELS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 const STORAGE_KEY   = 'qa_progress_config';
 const PRESETS_KEY   = 'qa_progress_presets';
@@ -56,7 +56,7 @@ function PillBtn({ active, onClick, children }) {
   return (
     <button
       className="btn btn-sm"
-      style={{ background: active ? 'var(--bg5)' : undefined, fontWeight: active ? 600 : 400 }}
+      style={active ? { background: 'var(--accent-soft)', borderColor: 'var(--accent)', color: 'var(--accent-ink)' } : undefined}
       onClick={onClick}
     >
       {children}
@@ -90,7 +90,7 @@ function CompareChart({ chartData }) {
         }),
         borderColor:     PERIOD_COLORS[ai % PERIOD_COLORS.length],
         backgroundColor: PERIOD_COLORS[ai % PERIOD_COLORS.length] + '33',
-        tension: 0.3, fill: false, pointRadius: 5, pointHoverRadius: 7, spanGaps: false,
+        tension: 0.25, fill: false, borderWidth: 2.5, pointRadius: 5, pointHoverRadius: 7, spanGaps: false,
       }));
 
       chartRef.current = new Chart(canvasRef.current, {
@@ -99,16 +99,16 @@ function CompareChart({ chartData }) {
         options: {
           responsive: true, maintainAspectRatio: false,
           plugins: {
-            legend: { labels: { font: { size: 12 } } },
+            legend: { display: true, position: 'top', align: 'end', labels: { font: { size: 12, family: "'IBM Plex Sans', sans-serif" }, usePointStyle: true, pointStyle: 'rectRounded', boxWidth: 10 } },
             tooltip: { callbacks: { label: ctx => ` ${ctx.dataset.label}: ${ctx.raw !== null ? ctx.raw + '%' : 'N/A'}` } },
           },
           scales: {
-            x: { grid: { color: 'rgba(0,0,0,0.05)' }, ticks: { font: { size: 11 } } },
+            x: { grid: { display: false }, border: { display: false }, ticks: { font: { size: 12 } } },
             y: {
-              beginAtZero: true, max: 100,
-              grid: { color: 'rgba(0,0,0,0.05)' },
-              ticks: { font: { size: 11 }, callback: v => v + '%' },
-              title: { display: true, text: 'Issue rate %', color: '#888', font: { size: 11 } },
+              beginAtZero: true, suggestedMax: 50,
+              grid: { color: 'rgba(0,0,0,0.06)' }, border: { display: false },
+              ticks: { font: { size: 12 }, callback: v => v + '%' },
+              title: { display: true, text: 'Issue rate', font: { size: 12 } },
             },
           },
         },
@@ -152,12 +152,12 @@ function PresetModal({ analystNames, onSave, onClose, initialPreset }) {
           <div style={{ fontWeight: 700, fontSize: 16, color: 'var(--text1)' }}>{isEdit ? `Edit preset — ${initialPreset.name}` : 'New preset'}</div>
           <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 20, color: 'var(--text4)', lineHeight: 1, padding: '2px 6px', borderRadius: 6 }}>×</button>
         </div>
-        <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--text4)', textTransform: 'uppercase', letterSpacing: '.5px', marginBottom: '.35rem' }}>Preset name *</label>
+        <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--text4)', letterSpacing: '.5px', marginBottom: '.35rem' }}>Preset name *</label>
         <input type="text" value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Team A, Week group…" autoFocus style={{ marginBottom: '1.4rem' }} />
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '.6rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <label style={{ margin: 0, fontSize: 11, fontWeight: 700, color: 'var(--text4)', textTransform: 'uppercase', letterSpacing: '.5px' }}>Analysts</label>
-            {selected.size > 0 && <span style={{ background: '#1a56db', color: '#fff', borderRadius: 10, padding: '1px 8px', fontSize: 11, fontWeight: 700 }}>{selected.size} selected</span>}
+            <label style={{ margin: 0, fontSize: 11, fontWeight: 700, color: 'var(--text4)', letterSpacing: '.5px' }}>Analysts</label>
+            {selected.size > 0 && <span style={{ background: '#1D5C4F', color: '#fff', borderRadius: 10, padding: '1px 8px', fontSize: 11, fontWeight: 700 }}>{selected.size} selected</span>}
           </div>
           <div style={{ display: 'flex', gap: 5 }}>
             <button className="btn btn-sm" onClick={() => setSelected(new Set(analystNames))} style={{ fontSize: 11 }}>All</button>
@@ -168,8 +168,8 @@ function PresetModal({ analystNames, onSave, onClose, initialPreset }) {
         <div style={{ flex: 1, overflowY: 'auto', minHeight: 160, border: '1px solid var(--border)', borderRadius: 8, padding: '.35rem', marginBottom: '1.4rem', display: 'flex', flexDirection: 'column', gap: 2 }}>
           {filtered.length === 0 && <div style={{ padding: '1.25rem', fontSize: 13, color: 'var(--text4)', textAlign: 'center' }}>No analysts match &ldquo;{search}&rdquo;</div>}
           {filtered.map(a => (
-            <label key={a} style={{ display: 'flex', alignItems: 'center', gap: 9, padding: '6px 10px', borderRadius: 6, cursor: 'pointer', fontSize: 13, background: selected.has(a) ? 'rgba(26,86,219,0.08)' : 'transparent', color: selected.has(a) ? '#1a56db' : 'var(--text2)', fontWeight: selected.has(a) ? 600 : 400, transition: 'background .1s', userSelect: 'none' }}>
-              <input type="checkbox" checked={selected.has(a)} onChange={() => toggle(a)} style={{ accentColor: '#1a56db', flexShrink: 0, width: 15, height: 15 }} />
+            <label key={a} style={{ display: 'flex', alignItems: 'center', gap: 9, padding: '6px 10px', borderRadius: 6, cursor: 'pointer', fontSize: 13, background: selected.has(a) ? 'rgba(29,92,79,0.08)' : 'transparent', color: selected.has(a) ? '#1D5C4F' : 'var(--text2)', fontWeight: selected.has(a) ? 600 : 400, transition: 'background .1s', userSelect: 'none' }}>
+              <input type="checkbox" checked={selected.has(a)} onChange={() => toggle(a)} style={{ accentColor: '#1D5C4F', flexShrink: 0, width: 15, height: 15 }} />
               {a}
             </label>
           ))}
@@ -219,7 +219,7 @@ export default function Progress() {
 
   const saved = typeof window !== 'undefined' ? loadSaved() : null;
 
-  const [dash,           setDash]           = useState(saved?.dash || 'both');
+  const dash = 'accuracy';
   const [presets,        setPresets]        = useState(() => typeof window === 'undefined' ? [] : loadPresets());
   const [activePresetId, setActivePresetId] = useState(saved?.activePresetId || null);
   const [presetPeriods,  setPresetPeriods]  = useState(() => {
@@ -390,28 +390,22 @@ export default function Progress() {
   function diffLabel(diff) {
     if (diff === null) return { text: '—',                                color: 'var(--text5)' };
     if (diff === 0)    return { text: 'No change',                        color: 'var(--text5)' };
-    if (diff < 0)      return { text: `↓ ${Math.abs(diff)}% fewer issues`, color: '#2e7d32'    };
-    return               { text: `↑ ${diff}% more issues`,                color: '#c0392b'      };
+    if (diff < 0)      return { text: `↓ ${Math.abs(diff)}% fewer issues`, color: 'var(--ok)' };
+    return               { text: `↑ ${diff}% more issues`,                color: 'var(--bad)' };
   }
 
-  const dashBadge = dash === 'quality' ? 'b-amber' : dash === 'accuracy' ? 'b-blue' : 'b-gray';
 
   return (
     <div>
       {/* ── Header ── */}
       <div className="sh" style={{ flexWrap: 'wrap', gap: '.5rem', marginBottom: '1rem' }}>
         <div className="stitle">Progress &amp; improvement</div>
-        <div style={{ display: 'flex', gap: 4 }}>
-          <PillBtn active={dash === 'both'}     onClick={() => setDash('both')}>Both</PillBtn>
-          <PillBtn active={dash === 'accuracy'} onClick={() => setDash('accuracy')}>Accuracy</PillBtn>
-          <PillBtn active={dash === 'quality'}  onClick={() => setDash('quality')}>Quality</PillBtn>
-        </div>
       </div>
 
       {/* ── Presets bar ── */}
       <div className="card" style={{ marginBottom: '1rem', padding: '.85rem 1rem' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '.5rem', flexWrap: 'wrap' }}>
-          <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text4)', textTransform: 'uppercase', letterSpacing: '.6px', marginRight: 2 }}>Presets</span>
+          <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text4)', letterSpacing: '.6px', marginRight: 2 }}>Presets</span>
           {presets.length === 0 && <span style={{ fontSize: 12, color: 'var(--text5)' }}>No presets yet</span>}
           {presets.map(p => (
             <span key={p.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>
@@ -421,8 +415,8 @@ export default function Progress() {
                 style={{
                   fontWeight:  activePresetId === p.id ? 700 : 400,
                   background:  activePresetId === p.id ? 'var(--bg5)' : undefined,
-                  borderColor: activePresetId === p.id ? '#1a56db' : undefined,
-                  color:       activePresetId === p.id ? '#1a56db' : undefined,
+                  borderColor: activePresetId === p.id ? '#1D5C4F' : undefined,
+                  color:       activePresetId === p.id ? '#1D5C4F' : undefined,
                   borderRadius: '7px 0 0 7px',
                 }}
               >
@@ -434,15 +428,15 @@ export default function Progress() {
                 title="Edit preset"
                 onClick={() => setEditingPreset(p)}
                 style={{ borderRadius: '0 7px 7px 0', borderLeft: 'none', padding: '5px 7px', color: 'var(--text4)', fontSize: 12 }}
-              >✎</button>
+               aria-label="Edit preset">Edit</button>
             </span>
           ))}
           {activePreset && (
-            <button className="btn btn-sm" style={{ color: 'var(--text4)', fontSize: 11 }} onClick={clearPreset}>× Clear preset</button>
+            <button className="btn btn-sm"  onClick={clearPreset}>Clear preset</button>
           )}
-          <button className="btn btn-sm btn-primary" onClick={() => setShowModal(true)}>+ New preset</button>
+          <button className="btn btn-sm btn-primary" onClick={() => setShowModal(true)}>New preset</button>
           {presets.length > 0 && (
-            <button className="btn btn-sm btn-danger" style={{ fontSize: 11, padding: '3px 8px' }} onClick={() => setShowDeleteModal(true)}>× Delete</button>
+            <button className="btn btn-sm btn-danger"  onClick={() => setShowDeleteModal(true)}>Delete</button>
           )}
         </div>
       </div>
@@ -462,8 +456,8 @@ export default function Progress() {
                 </div>
               </div>
               <div style={{ display: 'flex', gap: 6 }}>
-                <button className="btn btn-sm" style={{ color: 'var(--text4)', fontSize: 11 }} onClick={clearPresetPeriods}>× clear dates</button>
-                <button className="btn btn-sm btn-primary" style={{ fontSize: 11 }} onClick={addPresetPeriod}>+ Add period</button>
+                <button className="btn btn-sm"  onClick={clearPresetPeriods}>Clear dates</button>
+                <button className="btn btn-sm btn-primary"  onClick={addPresetPeriod}>Add period</button>
               </div>
             </div>
 
@@ -482,7 +476,7 @@ export default function Progress() {
                     <input type="date" value={p.to} onChange={e => updatePresetPeriod(p.id, 'to', e.target.value)} style={{ fontSize: 12, padding: '4px 6px' }} />
                   </div>
                   {presetPeriods.length > 1 && (
-                    <button className="btn btn-sm" style={{ fontSize: 11, color: 'var(--text4)', padding: '3px 7px' }} onClick={() => removePresetPeriod(p.id)}>× Remove</button>
+                    <button className="btn btn-sm"  onClick={() => removePresetPeriod(p.id)}>Remove</button>
                   )}
                 </div>
               ))}
@@ -511,21 +505,21 @@ export default function Progress() {
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: override ? '.6rem' : '1rem', flexWrap: 'wrap' }}>
                   <div className="av" style={{ width: 36, height: 36, fontSize: 13 }}>{ini(c.analyst)}</div>
                   <div style={{ fontWeight: 600, color: 'var(--text1)' }}>{c.analyst}</div>
-                  <span className={`badge ${dashBadge}`} style={{ fontSize: 10 }}>{dash}</span>
+                  
                   {override && <span style={{ fontSize: 10, background: '#e65100', color: '#fff', borderRadius: 10, padding: '1px 8px', fontWeight: 700 }}>Custom dates</span>}
                   {c.diff !== null && <span style={{ marginLeft: 'auto', fontSize: 13, fontWeight: 600, color: dl.color }}>{dl.text}</span>}
                   <button
                     className="btn btn-sm"
                     style={{
-                      fontSize: 11, padding: '4px 10px', fontWeight: 600,
+                      padding: '4px 10px', fontWeight: 600,
                       marginLeft: c.diff === null ? 'auto' : undefined,
-                      background: override ? 'rgba(230,81,0,0.1)' : 'rgba(26,86,219,0.08)',
-                      color:      override ? '#e65100'            : '#1a56db',
-                      border:     override ? '1px solid rgba(230,81,0,0.35)' : '1px solid rgba(26,86,219,0.3)',
+                      background: override ? 'rgba(230,81,0,0.1)' : 'rgba(29,92,79,0.08)',
+                      color:      override ? '#e65100'            : '#1D5C4F',
+                      border:     override ? '1px solid rgba(230,81,0,0.35)' : '1px solid rgba(29,92,79,0.3)',
                     }}
                     onClick={() => toggleAnalystOverride(c.analyst)}
                   >
-                    {override ? '× Use shared dates' : '+ Custom dates'}
+                    {override ? 'Use shared dates' : 'Custom dates'}
                   </button>
                 </div>
 
@@ -547,12 +541,12 @@ export default function Progress() {
                             <input type="date" value={p.to} onChange={e => updateAnalystOverridePeriod(c.analyst, p.id, 'to', e.target.value)} style={{ fontSize: 12, padding: '4px 6px' }} />
                           </div>
                           {override.length > 1 && (
-                            <button className="btn btn-sm" style={{ fontSize: 11, color: 'var(--text4)', padding: '3px 7px' }} onClick={() => removeAnalystOverridePeriod(c.analyst, p.id)}>× Remove</button>
+                            <button className="btn btn-sm"  onClick={() => removeAnalystOverridePeriod(c.analyst, p.id)}>Remove</button>
                           )}
                         </div>
                       ))}
                     </div>
-                    <button className="btn btn-sm" style={{ marginTop: '.6rem', fontSize: 11 }} onClick={() => addAnalystOverridePeriod(c.analyst)}>+ Add period</button>
+                    <button className="btn btn-sm" style={{ marginTop: '.6rem', }} onClick={() => addAnalystOverridePeriod(c.analyst)}>Add period</button>
                   </div>
                 )}
 
@@ -586,9 +580,9 @@ export default function Progress() {
         <div>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: '.75rem', flexWrap: 'wrap' }}>
             <span style={{ fontSize: 13, color: 'var(--text4)' }}>Compare analysts across multiple periods. Add as many analysts and periods as you need.</span>
-            <button className="btn btn-sm btn-primary" onClick={addSlot}>+ Add analyst</button>
-            <button className="btn btn-sm btn-danger" style={{ fontSize: 11, padding: '3px 8px' }} onClick={clearAllSlots}>✕ Clear all</button>
-            <button className="btn btn-sm" style={{ color: 'var(--text4)' }} onClick={clearSlotDates}>× clear dates</button>
+            <button className="btn btn-sm btn-primary" onClick={addSlot}>Add analyst</button>
+            <button className="btn btn-sm btn-danger"  onClick={clearAllSlots}>Clear all</button>
+            <button className="btn btn-sm"  onClick={clearSlotDates}>Clear dates</button>
           </div>
 
           {/* Chart — fixed above slots so it never moves when analysts are added */}
@@ -604,7 +598,7 @@ export default function Progress() {
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '.85rem' }}>
                 <div style={{ fontWeight: 500, fontSize: 13, color: 'var(--text2)' }}>Analyst {si + 1}</div>
                 {slots.length > 1 && (
-                  <button className="btn btn-sm btn-danger" style={{ padding: '3px 8px', fontSize: 11 }} onClick={() => removeSlot(sl.id)}>× Remove</button>
+                  <button className="btn btn-sm btn-danger"  onClick={() => removeSlot(sl.id)}>Remove</button>
                 )}
               </div>
               <div style={{ marginBottom: '1rem', maxWidth: 240 }}>
@@ -626,12 +620,12 @@ export default function Progress() {
                       <input type="date" value={p.to} onChange={e => updateSlotPeriod(sl.id, p.id, 'to', e.target.value)} style={{ fontSize: 12, padding: '4px 6px' }} />
                     </div>
                     {sl.periods.length > 1 && (
-                      <button className="btn btn-sm" style={{ fontSize: 11, color: 'var(--text4)', padding: '3px 7px' }} onClick={() => removeSlotPeriod(sl.id, p.id)}>× Remove period</button>
+                      <button className="btn btn-sm"  onClick={() => removeSlotPeriod(sl.id, p.id)}>Remove period</button>
                     )}
                   </div>
                 ))}
               </div>
-              <button className="btn btn-sm" style={{ marginTop: '.75rem', fontSize: 11 }} onClick={() => addSlotPeriod(sl.id)}>+ Add period</button>
+              <button className="btn btn-sm" style={{ marginTop: '.75rem', }} onClick={() => addSlotPeriod(sl.id)}>Add period</button>
             </div>
           ))}
 
@@ -647,10 +641,10 @@ export default function Progress() {
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: '1rem', flexWrap: 'wrap' }}>
                       <div className="av" style={{ width: 36, height: 36, fontSize: 13 }}>{ini(c.analyst)}</div>
                       <div style={{ fontWeight: 600, color: 'var(--text1)' }}>{c.analyst}</div>
-                      <span className={`badge ${dashBadge}`} style={{ fontSize: 10 }}>{dash}</span>
+                      
                       {c.diff !== null && <span style={{ marginLeft: 'auto', fontSize: 13, fontWeight: 600, color: dl.color }}>{dl.text}</span>}
                       {slots.length > 1 && (
-                        <button className="btn btn-sm btn-danger" style={{ fontSize: 11, padding: '3px 8px', marginLeft: c.diff === null ? 'auto' : undefined }} onClick={() => removeSlot(c.slotId)}>× Remove</button>
+                        <button className="btn btn-sm btn-danger" style={{ marginLeft: c.diff === null ? 'auto' : undefined }} onClick={() => removeSlot(c.slotId)}>Remove</button>
                       )}
                     </div>
                     <div style={{ display: 'grid', gridTemplateColumns: `repeat(${c.periodResults.length}, 1fr)`, gap: '.5rem' }}>

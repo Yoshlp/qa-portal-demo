@@ -41,11 +41,6 @@ export function AuthProvider({ children }) {
     return isAdmin() || (deal && String(deal.submittedBy) === String(currentUser?.name));
   }
 
-  // Login QA dashboard: admins, management and the Logins QA team
-  function canSeeLoginQA() {
-    return isAdmin() || ['Management', 'Logins QA'].includes(currentUser?.department);
-  }
-
   function canApproveExceptions() {
     return currentUser?.canApproveExceptions === true;
   }
@@ -55,13 +50,8 @@ export function AuthProvider({ children }) {
     return isViewer() || currentUser?.canChallenge === true;
   }
 
-  // Admins may submit any submission type
-  function canOverrideType() {
-    return isAdmin();
-  }
-
   return (
-    <AuthContext.Provider value={{ currentUser, isAuthLoading, login, logout, isAdmin, isViewer, canEditDeal, canSeeLoginQA, canApproveExceptions, canChallenge, canOverrideType }}>
+    <AuthContext.Provider value={{ currentUser, isAuthLoading, login, logout, isAdmin, isViewer, canEditDeal, canApproveExceptions, canChallenge }}>
       {children}
     </AuthContext.Provider>
   );

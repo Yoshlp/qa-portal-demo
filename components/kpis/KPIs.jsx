@@ -8,13 +8,12 @@ import MetricCard from '../ui/MetricCard';
 import SearchableDropdown from '../ui/SearchableDropdown';
 import Modal from '../ui/Modal';
 import { toast } from '../ui/Toast';
-import { ini, QA_ELIGIBLE_LOGIN_ANALYSTS } from '../../lib/constants';
+import { ini } from '../../lib/constants';
+import Chart from '../ui/Chart';
 
-// An analyst counts toward QA department coverage if they're not on the
-// Login team, or if they are but still get QA'd anyway (see
-// QA_ELIGIBLE_LOGIN_ANALYSTS in lib/constants.js).
-function isQaAnalyst(a) {
-  return !a.isLoginTeam || QA_ELIGIBLE_LOGIN_ANALYSTS.has(a.name);
+// Every analyst counts toward department coverage.
+function isQaAnalyst() {
+  return true;
 }
 
 // ── Reviewer KPI thresholds ───────────────────────────
@@ -90,19 +89,18 @@ function WeekNav({ weekOffset, setWeekOffset, monday, friday }) {
   const isCurrentWeek = weekOffset === 0;
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: '1rem', flexWrap: 'wrap' }}>
-      <button className="btn btn-sm" onClick={() => setWeekOffset(o => o - 1)}>‹ Prev</button>
-      <div style={{ fontWeight: 600, fontSize: 14, color: 'var(--text1)' }}>
+      <button className="btn btn-sm" onClick={() => setWeekOffset(o => o - 1)}>Previous week</button>
+      <div style={{ fontWeight: 600, fontSize: 15, color: 'var(--text1)', minWidth: 230 }}>
         Week of {fmtWeek(monday)} – {fmtWeek(friday)}, {friday.getFullYear()}
         {isCurrentWeek && (
-          <span style={{ marginLeft: 8, fontSize: 11, background: '#dbeafe', color: '#1e3a5f',
-            padding: '2px 8px', borderRadius: 999, fontWeight: 500 }}>In progress</span>
+          <span className="badge b-blue" style={{ marginLeft: 8 }}>In progress</span>
         )}
       </div>
       <button className="btn btn-sm" onClick={() => setWeekOffset(o => o + 1)}
-        disabled={isCurrentWeek} style={{ opacity: isCurrentWeek ? .4 : 1 }}>Next ›</button>
+        disabled={isCurrentWeek}>Next week</button>
       {weekOffset !== 0 && (
         <button className="btn btn-sm" onClick={() => setWeekOffset(0)}
-          style={{ color: '#1a56db' }}>This week</button>
+          >Back to this week</button>
       )}
     </div>
   );
@@ -112,8 +110,8 @@ function WeekNav({ weekOffset, setWeekOffset, monday, friday }) {
 function ScoreChip({ score, total, minPass }) {
   const isOnTrack = score >= minPass;
   const isWatch   = score === minPass - 1;
-  const bg    = isOnTrack ? '#d1fae5' : isWatch ? '#fef9c3' : '#fee2e2';
-  const color = isOnTrack ? '#065f46' : isWatch ? '#713f12' : '#7f1d1d';
+  const bg    = isOnTrack ? 'var(--ok-soft)' : isWatch ? 'var(--warn-soft)' : 'var(--bad-soft)';
+  const color = isOnTrack ? 'var(--ok)' : isWatch ? 'var(--warn)' : 'var(--bad)';
   const label = isOnTrack ? 'On Track'  : isWatch ? 'Watch'   : 'Needs Attention';
   return (
     <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -130,7 +128,7 @@ function ScoreChip({ score, total, minPass }) {
 
 // ── KPI row helper ───────────────────────────────────
 function KpiRow({ label, value, ok, detail, neutral }) {
-  const color = neutral ? 'var(--text3)' : ok ? '#2e7d32' : '#c0392b';
+  const color = neutral ? 'var(--text3)' : ok ? 'var(--ok)' : 'var(--bad)';
   return (
     <div style={{ padding: '.5rem .75rem', background: 'var(--bg2)', borderRadius: 6,
       borderLeft: `3px solid ${color}` }}>
@@ -159,8 +157,7 @@ function ReviewerKPIs() {
 
   const qaUserNames = useMemo(
     () => new Set(S.users.filter(u => {
-      const dept = u.department || 'QA';
-      return dept === 'QA' || dept === 'Hybrid' || !!u.coReviewer;
+      return (u.department || 'QA') === 'QA' || u.role === 'admin';
     }).map(u => u.name || u.username).filter(Boolean)),
     [S.users]
   );
@@ -185,8 +182,8 @@ function ReviewerKPIs() {
 
   const weekDeals = useMemo(() => S.deals.filter(d => {
     if (!d.createdAt) return false;
-    const st = d.submissionType || 'QA Review';
-    if (st === 'Login' || st === 'Login QA') return false;
+    // Only standard reviews count toward the daily target
+    if ((d.submissionType || 'Standard Review') !== 'Standard Review') return false;
     const t = new Date(d.createdAt);
     return t >= monday && t <= friday;
   }), [S.deals, monday, friday]);
@@ -367,8 +364,8 @@ function ReviewerKPIs() {
 
   const totalDeals    = weekDeals.length;
   const onTrackCount  = reviewers.filter(r => r.allMin).length;
-  const coverageColor = coverageMetrics.pct === 100 ? '#2e7d32'
-    : coverageMetrics.pct >= 75 ? '#e65100' : '#c0392b';
+  const coverageColor = coverageMetrics.pct === 100 ? 'var(--ok)'
+    : coverageMetrics.pct >= 75 ? 'var(--warn)' : 'var(--bad)';
 
   async function proposeException() {
     if (!exReason.trim()) { toast('Please enter a reason.', 'err'); return; }
@@ -406,9 +403,9 @@ function ReviewerKPIs() {
   }
 
   function dayStatusBadge(count, inProgress) {
-    if (inProgress) return { label: `… ${count}/${DAILY_TARGET}`, bg: '#e0ecff', color: '#1e3a8a' };
-    if (count >= DAILY_TARGET) return { label: `✓ ${count}`, bg: '#d1fae5', color: '#065f46' };
-    return                            { label: `✗ ${count}`, bg: '#fee2e2', color: '#7f1d1d' };
+    if (inProgress) return { label: `… ${count}/${DAILY_TARGET}`, bg: 'var(--accent-soft)', color: 'var(--accent-ink)' };
+    if (count >= DAILY_TARGET) return { label: `✓ ${count}`, bg: 'var(--ok-soft)', color: 'var(--ok)' };
+    return                            { label: `✗ ${count}`, bg: 'var(--bad-soft)', color: 'var(--bad)' };
   }
 
   return (
@@ -423,14 +420,14 @@ function ReviewerKPIs() {
 
       {/* Summary metrics */}
       <div className="grid4" style={{ marginBottom: '1rem' }}>
-        <MetricCard label="Deals submitted"    value={totalDeals} />
+        <MetricCard label="Standard reviews this week" value={totalDeals} />
         <MetricCard label="Active reviewers"   value={reviewers.length} />
         <MetricCard label="Dept coverage"
           value={`${coverageMetrics.covered} / ${coverageMetrics.total}`}
           sub={`${coverageMetrics.pct}% of analysts`}
           color={coverageColor} />
         <MetricCard label="Reviewers on track" value={`${onTrackCount} / ${reviewers.length}`}
-          color={onTrackCount === reviewers.length && reviewers.length > 0 ? '#2e7d32' : '#c0392b'} />
+          color={onTrackCount === reviewers.length && reviewers.length > 0 ? 'var(--ok)' : 'var(--bad)'} />
       </div>
 
       {/* Coverage card */}
@@ -453,20 +450,20 @@ function ReviewerKPIs() {
           {reviewers.length > 0 && (
             <div style={{ marginBottom: coverageMetrics.uncovered.length > 0 ? '.75rem' : 0 }}>
               <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text4)',
-                textTransform: 'uppercase', letterSpacing: '.3px', marginBottom: '.4rem' }}>
+                letterSpacing: '.3px', marginBottom: '.4rem' }}>
                 Reviewer contributions
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.4rem' }}>
                 {reviewers.map(r => (
                   <div key={r.reviewer} style={{ fontSize: 12, padding: '4px 10px', borderRadius: 999,
-                    background: r.isHybrid ? '#d1fae5' : r.isCoReview ? '#fef3c7' : 'var(--bg2)',
-                    border: `1px solid ${r.isHybrid ? '#6ee7b7' : r.isCoReview ? '#fcd34d' : 'var(--border3)'}`,
-                    color: r.isHybrid ? '#065f46' : r.isCoReview ? '#92400e' : 'var(--text2)' }}>
+                    background: r.isHybrid ? 'var(--ok-soft)' : r.isCoReview ? 'var(--warn-soft)' : 'var(--bg2)',
+                    border: `1px solid ${r.isHybrid ? 'var(--ok)' : r.isCoReview ? 'var(--warn)' : 'var(--border3)'}`,
+                    color: r.isHybrid ? 'var(--ok)' : r.isCoReview ? 'var(--warn)' : 'var(--text2)' }}>
                     <span style={{ fontWeight: 600 }}>{r.reviewer}</span>
                     {(r.isHybrid || r.isCoReview) && r.members.length > 0 && (
                       <span style={{ fontWeight: 400, marginLeft: 4 }}>({r.members.join(', ')})</span>
                     )}
-                    <span style={{ color: r.isHybrid ? '#065f46' : r.isCoReview ? '#92400e' : 'var(--text4)', marginLeft: 6, opacity: 0.75 }}>
+                    <span style={{ color: r.isHybrid ? 'var(--ok)' : r.isCoReview ? 'var(--warn)' : 'var(--text4)', marginLeft: 6, opacity: 0.75 }}>
                       {r.uniqueCount} analyst{r.uniqueCount !== 1 ? 's' : ''} — {r.contribution}%
                     </span>
                   </div>
@@ -476,14 +473,14 @@ function ReviewerKPIs() {
           )}
           {coverageMetrics.uncovered.length > 0 && (
             <div>
-              <div style={{ fontSize: 11, fontWeight: 600, color: '#c0392b',
-                textTransform: 'uppercase', letterSpacing: '.3px', marginBottom: '.4rem' }}>
+              <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--bad)',
+                letterSpacing: '.3px', marginBottom: '.4rem' }}>
                 Not covered this week ({coverageMetrics.uncovered.length})
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.4rem' }}>
                 {coverageMetrics.uncovered.map(name => (
                   <span key={name} style={{ fontSize: 12, padding: '3px 10px', borderRadius: 999,
-                    background: '#fee2e2', color: '#7f1d1d', border: '1px solid #fca5a5' }}>
+                    background: 'var(--bad-soft)', color: 'var(--bad)', border: '1px solid #fca5a5' }}>
                     {name}
                   </span>
                 ))}
@@ -520,7 +517,7 @@ function ReviewerKPIs() {
             As an approver, this exception will be applied immediately.
           </div>
         ) : (
-          <div style={{ fontSize: 12, color: '#713f12', background: '#fef9c3', padding: '.5rem .75rem', borderRadius: 6, marginBottom: '.75rem' }}>
+          <div style={{ fontSize: 12, color: 'var(--warn)', background: 'var(--warn-soft)', padding: '.5rem .75rem', borderRadius: 6, marginBottom: '.75rem' }}>
             This request will be sent to an approver before taking effect.
           </div>
         )}
@@ -549,8 +546,8 @@ function ReviewerKPIs() {
               flexWrap: 'wrap', gap: '.5rem', marginBottom: '.75rem' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 <div className="av" style={
-                  r.isHybrid   ? { background: '#d1fae5', color: '#065f46' } :
-                  r.isCoReview ? { background: '#fef3c7', color: '#92400e' } : {}}>
+                  r.isHybrid   ? { background: 'var(--ok-soft)', color: 'var(--ok)' } :
+                  r.isCoReview ? { background: 'var(--warn-soft)', color: 'var(--warn)' } : {}}>
                   {r.isHybrid ? 'HT' : r.isCoReview ? 'CR' : ini(r.reviewer)}
                 </div>
                 <div>
@@ -563,7 +560,7 @@ function ReviewerKPIs() {
                     )}
                   </div>
                   <div style={{ fontSize: 12, color: 'var(--text4)' }}>
-                    {r.total} deal{r.total !== 1 ? 's' : ''} · {r.uniqueCount} analyst{r.uniqueCount !== 1 ? 's' : ''} covered ({r.contribution}% of dept) · avg {avgDeals} deals/analyst
+                    {r.total} review{r.total !== 1 ? 's' : ''}, {r.uniqueCount} analyst{r.uniqueCount !== 1 ? 's' : ''} covered ({r.contribution}% of the team), {avgDeals} per analyst on average
                   </div>
                 </div>
               </div>
@@ -573,10 +570,10 @@ function ReviewerKPIs() {
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
                 <thead>
                   <tr style={{ background: 'var(--bg2)' }}>
-                    <th style={{ padding: '6px 10px', textAlign: 'left', fontSize: 11, textTransform: 'uppercase',
+                    <th style={{ padding: '6px 10px', textAlign: 'left', fontSize: 11, 
                       letterSpacing: '.3px', color: 'var(--text4)', borderBottom: '1px solid var(--border3)' }}>Analyst</th>
                     {weekDays.map(dayStr => (
-                      <th key={dayStr} style={{ padding: '6px 8px', textAlign: 'center', fontSize: 11, textTransform: 'uppercase',
+                      <th key={dayStr} style={{ padding: '6px 8px', textAlign: 'center', fontSize: 11, 
                         letterSpacing: '.3px', color: 'var(--text4)', borderBottom: '1px solid var(--border3)', whiteSpace: 'nowrap' }}>
                         {fmtDayLabel(dayStr)}
                         <div style={{ fontSize: 9, fontWeight: 400, textTransform: 'none', color: 'var(--text5)' }}>
@@ -584,7 +581,7 @@ function ReviewerKPIs() {
                         </div>
                       </th>
                     ))}
-                    <th style={{ padding: '6px 10px', textAlign: 'center', fontSize: 11, textTransform: 'uppercase',
+                    <th style={{ padding: '6px 10px', textAlign: 'center', fontSize: 11, 
                       letterSpacing: '.3px', color: 'var(--text4)', borderBottom: '1px solid var(--border3)' }}>Result</th>
                   </tr>
                 </thead>
@@ -595,12 +592,12 @@ function ReviewerKPIs() {
                     const isPending  = ex?.status === 'pending';
                     const isRejected = ex?.status === 'rejected';
                     const sb        = isApproved
-                      ? { label: 'Exception', bg: '#f3f4f6', color: '#6b7280' }
+                      ? { label: 'Exception', bg: 'var(--bg5)', color: 'var(--muted)' }
                       : isPending
-                      ? { label: 'Pending exception', bg: '#fef9c3', color: '#713f12' }
+                      ? { label: 'Pending exception', bg: 'var(--warn-soft)', color: 'var(--warn)' }
                       : a.allMet
-                      ? { label: '✓ On track', bg: '#d1fae5', color: '#065f46' }
-                      : { label: '✗ Behind', bg: '#fee2e2', color: '#7f1d1d' };
+                      ? { label: '✓ On track', bg: 'var(--ok-soft)', color: 'var(--ok)' }
+                      : { label: '✗ Behind', bg: 'var(--bad-soft)', color: 'var(--bad)' };
                     return (
                       <tr key={a.analyst} style={{ background: isApproved ? 'var(--bg2)' : i % 2 === 0 ? 'var(--bg1)' : 'var(--bg2)', opacity: isApproved ? 0.7 : 1 }}>
                         <td style={{ padding: '8px 10px' }}>
@@ -646,9 +643,9 @@ function ReviewerKPIs() {
                           const dexRejected  = dex?.status === 'rejected';
                           const effective = d.isShared ? d.combinedCount : d.count;
                           const db = dexApproved
-                            ? { label: 'Exception', bg: '#f3f4f6', color: '#6b7280' }
+                            ? { label: 'Exception', bg: 'var(--bg5)', color: 'var(--muted)' }
                             : dexPending
-                            ? { label: 'Pending', bg: '#fef9c3', color: '#713f12' }
+                            ? { label: 'Pending', bg: 'var(--warn-soft)', color: 'var(--warn)' }
                             : dayStatusBadge(effective, d.inProgress);
                           return (
                             <td key={d.dayStr} style={{ padding: '6px', textAlign: 'center' }}>
@@ -657,7 +654,7 @@ function ReviewerKPIs() {
                                 {db.label}
                               </span>
                               <div style={{ fontSize: 9, color: 'var(--text5)', marginTop: 2, whiteSpace: 'nowrap' }}>
-                                deals dated {fmtShortDate(prevBusinessDayStr(d.dayStr))}
+                                work of {fmtShortDate(prevBusinessDayStr(d.dayStr))}
                               </div>
                               {d.isShared && !dex && (
                                 <div style={{ marginTop: 3 }}>
@@ -707,167 +704,155 @@ function ReviewerKPIs() {
 }
 
 // ═══════════════════════════════════════════════════════
-// SUB-TAB — Analysts
+// SUB-TAB — Analysts (quality from QA reviews + speed from the case system)
 // ═══════════════════════════════════════════════════════
-const TREND_LABELS = {
-  improving:      '🟢 Improving',
-  stable:         '🟡 Stable (±7%)',
-  no_improvement: '🔴 No improvement (4+ weeks)',
-};
+const HANDLE_TARGET = 45;   // minutes of active work per case
+const CYCLE_TARGET  = 24;   // hours from received to completed
+
+function analystWeekStats(deals, name) {
+  const rows = deals.filter(d => d.analyst === name);
+  const total = rows.length;
+  if (!total) return null;
+  const issues = rows.filter(d => d.accStatus === 'Issue Found').length;
+  const high   = rows.filter(d => d.accImpact === 'High').length;
+  const timed  = rows.filter(d => d.handleMins);
+  const mins   = timed.length ? timed.reduce((s, d) => s + d.handleMins, 0) / timed.length : null;
+  const cyc    = rows.filter(d => d.cycleHrs);
+  const hrs    = cyc.length ? cyc.reduce((s, d) => s + d.cycleHrs, 0) / cyc.length : null;
+  return { name, total, issues, high, rate: Math.round(issues / total * 100), mins, hrs };
+}
+
+function Pill({ ok, children }) {
+  return <span style={{ fontWeight: 600, color: ok ? 'var(--ok)' : 'var(--bad)' }}>{children}</span>;
+}
 
 function AnalystKPIs() {
   const { S } = useData();
-  const [weekOffset,       setWeekOffset]       = useState(0);
-  const [selectedAnalyst,  setSelectedAnalyst]  = useState('');
-  const [trends,           setTrendsState]      = useState(loadTrends);
-
+  const [weekOffset, setWeekOffset] = useState(0);
   const { monday, friday } = useMemo(() => getWeekBounds(weekOffset), [weekOffset]);
+  const prevBounds = useMemo(() => getWeekBounds(weekOffset - 1), [weekOffset]);
   const isFuture = weekOffset > 0;
 
-  const analystOpts = useMemo(() => S.analysts.map(a => a.name).sort(), [S.analysts]);
+  const inRange = (d, a, b) => { const t = new Date(d.createdAt); return t >= a && t <= b; };
+  const weekDeals = useMemo(() => S.deals.filter(d => inRange(d, monday, friday)), [S.deals, monday, friday]);
+  const prevDeals = useMemo(() => S.deals.filter(d => inRange(d, prevBounds.monday, prevBounds.friday)), [S.deals, prevBounds]);
 
-  const weekDeals = useMemo(() => S.deals.filter(d => {
-    if (!d.createdAt) return false;
-    const t = new Date(d.createdAt);
-    return t >= monday && t <= friday;
-  }), [S.deals, monday, friday]);
+  const rows = useMemo(() => S.analysts.map(a => {
+    const cur = analystWeekStats(weekDeals, a.name);
+    if (!cur) return null;
+    const prev = analystWeekStats(prevDeals, a.name);
+    const checks = [
+      cur.rate <= ISSUE_RATE_TARGET,
+      cur.high <= HIGH_IMPACT_MAX,
+      cur.mins == null || Math.round(cur.mins) <= HANDLE_TARGET,
+      cur.hrs == null || Math.round(cur.hrs * 10) / 10 <= CYCLE_TARGET,
+    ];
+    return { ...cur, prev, passed: checks.filter(Boolean).length, checks };
+  }).filter(Boolean).sort((a, b) => a.passed - b.passed || b.rate - a.rate), [S.analysts, weekDeals, prevDeals]);
 
-  const analystStats = useMemo(() => {
-    return S.analysts.map(a => {
-      const deals = weekDeals.filter(d => d.analyst === a.name);
-      const total = deals.length;
-      if (total === 0) return null;
-      const withError    = deals.filter(d => d.accStatus === 'Issue Found' || d.qualStatus === 'Issue Found').length;
-      const issueRate    = Math.round(withError / total * 100);
-      const highImpact   = deals.filter(d => d.accImpact === 'High' || d.qualImpact === 'High').length;
-      const critical     = deals.filter(d => isCritical(d.accIssueType) || isCritical(d.qualIssueType)).length;
-      const completeness = deals.filter(d => isCompleteness(d.accIssueType) || isCompleteness(d.qualIssueType)).length;
-      const maxErrors    = total >= 14 ? 3 : 2;
-      return { name: a.name, total, withError, issueRate, highImpact, critical, completeness, maxErrors };
-    }).filter(Boolean).sort((a, b) => b.issueRate - a.issueRate);
-  }, [S.analysts, weekDeals]);
-
-  const visible = useMemo(
-    () => selectedAnalyst ? analystStats.filter(a => a.name === selectedAnalyst) : analystStats,
-    [analystStats, selectedAnalyst]
-  );
-
-  function setTrend(name, value) {
-    const updated = { ...trends, [name]: value };
-    setTrendsState(updated);
-    localStorage.setItem(TREND_KEY, JSON.stringify(updated));
-  }
-
-  const onTarget       = analystStats.filter(a => a.issueRate <= ISSUE_RATE_TARGET).length;
-  const withCritical   = analystStats.filter(a => a.critical > 0).length;
-  const highImpactAlert = analystStats.filter(a => a.highImpact > HIGH_IMPACT_MAX).length;
+  const teamMins = useMemo(() => { const t = weekDeals.filter(d => d.handleMins); return t.length ? Math.round(t.reduce((s, d) => s + d.handleMins, 0) / t.length) : null; }, [weekDeals]);
+  const teamHrs  = useMemo(() => { const t = weekDeals.filter(d => d.cycleHrs);   return t.length ? Math.round(t.reduce((s, d) => s + d.cycleHrs, 0) / t.length * 10) / 10 : null; }, [weekDeals]);
+  const onRate   = rows.filter(r => r.checks[0]).length;
+  const onAll    = rows.filter(r => r.passed === 4).length;
 
   return (
     <div>
       <WeekNav weekOffset={weekOffset} setWeekOffset={setWeekOffset} monday={monday} friday={friday} />
 
-      {/* Analyst filter */}
-      <div style={{ marginBottom: '1rem', maxWidth: 260 }}>
-        <SearchableDropdown options={analystOpts} value={selectedAnalyst} onChange={setSelectedAnalyst}
-          placeholder="All analysts" allowBlank blankLabel="All analysts" />
+      <div className="card" style={{ display: 'flex', gap: 14, alignItems: 'flex-start', background: 'var(--accent-soft)', borderColor: 'transparent' }}>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent-ink)" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true" style={{ flexShrink: 0, marginTop: 1 }}><ellipse cx="12" cy="5" rx="8" ry="3" /><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6" /></svg>
+        <div style={{ fontSize: 14, lineHeight: 1.55, color: 'var(--text2)' }}>
+          <strong style={{ color: 'var(--accent-ink)' }}>Two sources of data.</strong> Quality (issue rate and impact) comes from the reviews logged in this portal.
+          Speed comes from the case management system the analysts work in: <strong>handling time</strong> is the active time spent on a case,
+          and <strong>turnaround</strong> is the time from receiving the case to completing it.
+        </div>
       </div>
 
-      {/* Summary metrics */}
-      <div className="grid4" style={{ marginBottom: '1rem' }}>
-        <MetricCard label="Analysts reviewed"    value={analystStats.length} />
-        <MetricCard label="Within target (≤20%)" value={`${onTarget} / ${analystStats.length}`}
-          color={onTarget === analystStats.length && analystStats.length > 0 ? '#2e7d32' : '#c0392b'} />
-        <MetricCard label="With critical issues" value={withCritical}
-          color={withCritical > 0 ? '#c0392b' : '#2e7d32'} />
-        <MetricCard label="High impact alerts"   value={highImpactAlert}
-          sub={`analysts with >2 high impact`}
-          color={highImpactAlert > 0 ? '#c0392b' : '#2e7d32'} />
+      <div className="grid4" style={{ marginBottom: 16 }}>
+        <MetricCard label="Analysts reviewed" value={rows.length} />
+        <MetricCard label={`Issue rate at or under ${ISSUE_RATE_TARGET}%`} value={`${onRate} of ${rows.length}`} color={onRate === rows.length && rows.length ? 'var(--ok)' : 'var(--bad)'} />
+        <MetricCard label="Team handling time" value={teamMins != null ? `${teamMins} min` : '—'} sub={`Target ${HANDLE_TARGET} min per case`} color={teamMins != null && teamMins > HANDLE_TARGET ? 'var(--bad)' : undefined} />
+        <MetricCard label="Team turnaround" value={teamHrs != null ? `${teamHrs} h` : '—'} sub={`Target ${CYCLE_TARGET} h`} color={teamHrs != null && teamHrs > CYCLE_TARGET ? 'var(--bad)' : undefined} />
       </div>
 
-      {isFuture && <div className="card" style={{ color: 'var(--text4)', fontSize: 13 }}>No data — this week hasn't started yet.</div>}
-      {!isFuture && analystStats.length === 0 && <div className="card" style={{ color: 'var(--text4)', fontSize: 13 }}>No analyst deals found this week.</div>}
+      {isFuture && <div className="card empty">This week has not started yet.</div>}
+      {!isFuture && !rows.length && <div className="card empty">No reviews logged this week yet. Use Previous week to look back.</div>}
 
-      {/* Analyst cards */}
-      {visible.map(a => {
-        const rateOk        = a.issueRate <= ISSUE_RATE_TARGET;
-        const hiOk          = a.highImpact <= HIGH_IMPACT_MAX;
-        const critOk        = a.critical <= CRITICAL_MAX;
-        const completenessOk = a.completeness === 0;
-        const trend         = trends[a.name] || '';
-        const trendOk       = trend === 'improving' || trend === 'stable';
-
-        const score = [rateOk, hiOk, critOk, completenessOk, trendOk].filter(Boolean).length;
-
-        return (
-          <div key={a.name} className="card" style={{ marginBottom: '1rem' }}>
-            {/* Header */}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-              flexWrap: 'wrap', gap: '.5rem', marginBottom: '.75rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <div className="av">{ini(a.name)}</div>
-                <div>
-                  <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--text1)' }}>{a.name}</div>
-                  <div style={{ fontSize: 12, color: 'var(--text4)' }}>
-                    {a.total} deal{a.total !== 1 ? 's' : ''} this week · max {a.maxErrors} errors allowed
-                  </div>
-                </div>
-              </div>
-              <ScoreChip score={score} total={5} minPass={3} />
+      {rows.length > 0 && (
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1.5fr) minmax(0,1fr)', gap: 16 }} className="ov-row">
+          <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
+            <div style={{ padding: '18px 20px 12px' }}>
+              <div className="card-title" style={{ marginBottom: 4 }}>Analyst targets this week</div>
+              <div style={{ fontSize: 13, color: 'var(--muted)' }}>{onAll} of {rows.length} analysts meet all four targets. Arrows compare with the previous week.</div>
             </div>
-
-            {/* KPI grid */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '.5rem', marginBottom: '.75rem' }}>
-              <KpiRow
-                label="Issue rate"
-                value={`${a.issueRate}%`}
-                ok={rateOk}
-                detail={`${a.withError} of ${a.total} deals — target ≤${ISSUE_RATE_TARGET}%`}
-              />
-              <KpiRow
-                label="High impact deals"
-                value={a.highImpact}
-                ok={hiOk}
-                detail={`target ≤${HIGH_IMPACT_MAX} per week`}
-              />
-              <KpiRow
-                label="Critical issues"
-                value={a.critical}
-                ok={critOk}
-                detail={`Financial Accuracy / Breakdown — target ≤${CRITICAL_MAX}`}
-              />
-              <KpiRow
-                label="Data completeness"
-                value={a.completeness}
-                ok={true}
-                neutral={true}
-                detail="Manageable — monitor trend"
-              />
-            </div>
-
-            {/* Trend selector */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, paddingTop: '.5rem',
-              borderTop: '1px solid var(--border3)' }}>
-              <span style={{ fontSize: 12, color: 'var(--text4)', flexShrink: 0 }}>Trend (set manually):</span>
-              <select
-                value={trend}
-                onChange={e => setTrend(a.name, e.target.value)}
-                style={{ fontSize: 12, padding: '4px 8px', borderRadius: 4,
-                  border: '1px solid var(--border3)', background: 'var(--bg1)', color: 'var(--text1)' }}
-              >
-                <option value="">— not set —</option>
-                <option value="improving">🟢 Improving</option>
-                <option value="stable">🟡 Stable (±7%)</option>
-                <option value="no_improvement">🔴 No improvement (4+ weeks)</option>
-              </select>
-              {trend && (
-                <span style={{ fontSize: 11, color: 'var(--text4)' }}>
-                  Last updated by admin
-                </span>
-              )}
+            <div className="table-wrap">
+              <table>
+                <thead><tr>
+                  <th>Analyst</th>
+                  <th className="num">Reviews</th>
+                  <th className="num">Issue rate<br /><span style={{ fontWeight: 400, color: 'var(--text5)' }}>≤ {ISSUE_RATE_TARGET}%</span></th>
+                  <th className="num">High impact<br /><span style={{ fontWeight: 400, color: 'var(--text5)' }}>≤ {HIGH_IMPACT_MAX}</span></th>
+                  <th className="num">Handling<br /><span style={{ fontWeight: 400, color: 'var(--text5)' }}>≤ {HANDLE_TARGET} min</span></th>
+                  <th className="num">Turnaround<br /><span style={{ fontWeight: 400, color: 'var(--text5)' }}>≤ {CYCLE_TARGET} h</span></th>
+                  <th>Status</th>
+                </tr></thead>
+                <tbody>
+                  {rows.map(r => {
+                    const trend = (cur, prev, lowerBetter = true) => {
+                      if (prev == null || cur == null) return null;
+                      const diff = Math.round((cur - prev) * 10) / 10;
+                      if (Math.abs(diff) < 0.5) return null;
+                      const good = lowerBetter ? diff < 0 : diff > 0;
+                      return <span style={{ fontSize: 11.5, marginLeft: 4, color: good ? 'var(--ok)' : 'var(--bad)' }}>{diff < 0 ? '▼' : '▲'}</span>;
+                    };
+                    const status = r.passed === 4 ? ['On track', 'b-green'] : r.passed === 3 ? ['Watch', 'b-amber'] : ['Needs coaching', 'b-red'];
+                    return (
+                      <tr key={r.name}>
+                        <td style={{ fontWeight: 500 }}>{r.name}</td>
+                        <td className="num">{r.total}</td>
+                        <td className="num"><Pill ok={r.checks[0]}>{r.rate}%</Pill>{trend(r.rate, r.prev?.rate)}</td>
+                        <td className="num"><Pill ok={r.checks[1]}>{r.high}</Pill></td>
+                        <td className="num"><Pill ok={r.checks[2]}>{r.mins != null ? Math.round(r.mins) : '—'}</Pill>{trend(r.mins, r.prev?.mins)}</td>
+                        <td className="num"><Pill ok={r.checks[3]}>{r.hrs != null ? r.hrs.toFixed(1) : '—'}</Pill>{trend(r.hrs, r.prev?.hrs)}</td>
+                        <td><span className={`badge ${status[1]}`}>{status[0]}</span></td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
           </div>
-        );
-      })}
+
+          <div className="card">
+            <div className="card-title" style={{ marginBottom: 4 }}>Quality and speed</div>
+            <div style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 12 }}>
+              Bottom left is fast and accurate. The dashed lines are the targets.
+            </div>
+            <Chart
+              height={300}
+              label="Issue rate compared with handling time for each analyst"
+              deps={[rows]}
+              build={p => ({
+                type: 'scatter',
+                data: { datasets: [
+                  { label: 'Analysts', data: rows.filter(r => r.mins != null).map(r => ({ x: Math.round(r.mins), y: r.rate, name: r.name })),
+                    backgroundColor: rows.filter(r => r.mins != null).map(r => r.passed === 4 ? p.ok : r.passed === 3 ? p.warn : p.bad),
+                    pointRadius: 7, pointHoverRadius: 9 },
+                  { type: 'line', label: 'Issue rate target', data: [{ x: 10, y: ISSUE_RATE_TARGET }, { x: 90, y: ISSUE_RATE_TARGET }], borderColor: p.muted, borderDash: [5, 4], borderWidth: 1, pointRadius: 0 },
+                  { type: 'line', label: 'Handling target', data: [{ x: HANDLE_TARGET, y: 0 }, { x: HANDLE_TARGET, y: 60 }], borderColor: p.muted, borderDash: [5, 4], borderWidth: 1, pointRadius: 0 },
+                ] },
+                options: {
+                  plugins: { tooltip: { filter: i => i.datasetIndex === 0, callbacks: { label: c => ` ${c.raw.name}: ${c.raw.y}% issues, ${c.raw.x} min per case` } } },
+                  scales: {
+                    x: { type: 'linear', min: 15, max: 80, title: { display: true, text: 'Avg handling time (min)' }, grid: { display: false }, border: { display: false } },
+                    y: { min: 0, max: 60, title: { display: true, text: 'Issue rate (%)' }, grid: { color: p.line }, border: { display: false } },
+                  },
+                },
+              })}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -884,7 +869,7 @@ export default function KPIs() {
 
       <div className="tabs">
         <button className={`tab${tab === 'reviewers' ? ' active' : ''}`} onClick={() => setTab('reviewers')}>
-          QA Reviewers
+          Reviewers
         </button>
         <button className={`tab${tab === 'analysts' ? ' active' : ''}`} onClick={() => setTab('analysts')}>
           Analysts

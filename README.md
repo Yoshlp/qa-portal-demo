@@ -1,67 +1,65 @@
 # QA Portal — Interactive Demo
 
-A quality-assurance portal for underwriting teams. Reviewers audit deals prepared by analysts, log any errors, and the portal turns those reviews into dashboards, KPIs, scorecards and exportable reports.
+**▶ Live demo: [qa-portal-demo.vercel.app](https://qa-portal-demo.vercel.app)** — click a demo account to sign in, no setup needed.
 
-**▶ Live demo: [qa-portal-demo.vercel.app](https://qa-portal-demo.vercel.app)** — click any demo account to sign in.
+A quality review portal for case-processing teams. Analysts work cases; reviewers check a daily sample of those cases and log what they find. The portal turns those reviews into issue rates, targets, scorecards and reports, so team leaders know where to coach.
 
-> **This is a demo with sample data only.** All names, clients and deals are fictional. The production version of this system was built for a real underwriting operation and was later migrated into the company's internal CRM, where it continued to grow with new features.
+> **Demo with sample data only.** Every name, client and case is fictional. The production version was built for a real operations team and later migrated into the company's internal CRM, where it continued to grow with new features.
 
-![Accuracy dashboard](docs/screenshots/04-accuracy-dashboard.png)
+![Dashboard](docs/screenshots/03-dashboard.png)
 
 ## Try it in 30 seconds
 
-1. Open the [live demo](https://qa-portal-demo.vercel.app), or run it locally (see below).
-2. On the sign-in screen, click one of the demo accounts. No password needed.
-3. Follow the **welcome tour**. Every page also has a **"How this page works"** panel with things to try.
+1. Open the [live demo](https://qa-portal-demo.vercel.app) or run it locally (see below).
+2. Click one of the demo accounts on the sign-in screen.
+3. Follow the welcome tour. Every page also has a short **How to try this page** guide.
 
 | Account | Role | What to look at |
 |---|---|---|
-| `admin` | Administrator | Everything: dashboards, KPIs, reports, team setup, approvals, settings |
-| `sofia` | QA reviewer | Submit a review, see your own daily KPI targets |
-| `lucia` | Logins QA | The separate Login QA audit dashboard |
-| `viewer` | Team leader (read-only) | View results and **challenge** a review you disagree with |
+| `admin` | Administrator | Everything: dashboard, KPIs, reports, approvals, team and settings |
+| `sofia` | QA reviewer | Log a review and track your daily targets |
+| `viewer` | Team leader (read-only) | Review results and dispute a review you disagree with |
 
-All accounts use the password `demo123`. More users: `daniel`, `grace`, `mateo`.
+All accounts use the password `demo123`. Other reviewers: `daniel`, `grace`.
 
-Changes are saved in your own browser (localStorage), so you can create, edit and delete freely. Use **Reset data** in the blue demo bar to start over.
+Changes are saved in your own browser, so you can create, edit and delete freely. Use **Reset data** at the top of the page to start over.
 
 ## What it does
 
 | Area | Description |
 |---|---|
-| **Accuracy & Quality dashboards** | Every reviewed deal with filters by team leader, analyst, client, reviewer, status, impact and dates. Metrics and trend charts update with the filters. |
-| **Overview** | Accuracy vs. quality over time, status distribution, top issue types, and issue rate by analyst and by client. |
-| **Submit Deal** | Review form with department rules, duplicate Deal ID detection, auto-filled team leader and suggested impact per issue type. |
-| **KPIs** | Reviewer KPI (3 reviews per assigned analyst per day, based on the previous business day) and analyst KPI (issue rate under 20%, limited high-impact errors). Includes an exception workflow for PTO or outages. |
-| **Scorecard** | One card per analyst with reviews, issue rate, impact breakdown and ranking, plus team leader performance. |
-| **Progress** | Compares an analyst's issue rate across periods, for example before and after coaching, with saved presets. |
-| **Reports** | CSV and PDF exports: dashboard data, team summary, reviewer activity, reviewer and analyst KPIs, and progress. |
-| **Activity & approvals** | Activity log, KPI exception requests, and challenges raised by team leaders, approved with a master password. |
-| **Team & Settings** | Clients, team leaders, analysts, users, roles, departments and issue types. Renames cascade to historical reviews. |
-| **Roles** | Admin, reviewer and read-only viewer, across QA, Hybrid, Logins, Logins QA and Management departments. |
-| **Dark mode** | Full light and dark themes. |
+| **Dashboard** | Cases reviewed, issue rate against the 20% target, high-impact issues and handling time, with period-over-period change. Weekly trend, issues by type, analysts and clients ranked by issue rate, and a searchable list of every reviewed case. |
+| **Log a review** | Case reference, client (team leader fills in automatically), analyst, review type, result, issue type with a suggested impact, and notes. Blocks duplicate reviews. |
+| **KPIs** | Reviewers: 3 reviews per analyst per day, with an exception workflow for PTO or outages. Analysts: issue rate and high-impact issues from QA reviews, plus **handling time and turnaround imported from the case management system**, shown together in a quality-versus-speed chart. |
+| **Scorecard & Progress** | Ranked analyst and team leader cards, and before/after comparisons to measure the effect of coaching. |
+| **Reports** | Five ready-made reports (team performance, issue breakdown, client quality, reviewer activity, full review log) with period presets, a live preview, and CSV or PDF download. |
+| **Activity & approvals** | Activity log, reviewer output, KPI exception requests and disputed reviews. |
+| **Team & Settings** | Clients, team leaders, analysts, users, roles and issue types. Renames update past reviews. |
+| **Review types** | Standard review (counts toward the daily target), spot check and escalation. |
+| **Light and dark mode** | Full theme support, responsive down to mobile. |
 
 ## Screenshots
 
 | | |
 |---|---|
-| ![Sign in](docs/screenshots/01-login.png) | ![Welcome tour](docs/screenshots/02-welcome-tour.png) |
-| ![Overview](docs/screenshots/05-overview.png) | ![KPIs](docs/screenshots/06-kpis.png) |
-| ![Scorecard](docs/screenshots/07-scorecard.png) | ![Submit a review](docs/screenshots/08-submit-review.png) |
-| ![Guide panel](docs/screenshots/03-accuracy-dashboard-with-guide.png) | ![Dark mode](docs/screenshots/09-dark-mode.png) |
+| ![Sign in](docs/screenshots/01-sign-in.png) | ![Welcome tour](docs/screenshots/02-welcome-tour.png) |
+| ![Log a review](docs/screenshots/04-log-a-review.png) | ![Analyst KPIs](docs/screenshots/05-analyst-kpis.png) |
+| ![Reports](docs/screenshots/06-reports.png) | ![Scorecard](docs/screenshots/07-scorecard.png) |
+| ![Dark mode](docs/screenshots/08-dark-mode.png) | |
 
 ## Tech stack
 
 - **Next.js 16** (App Router) and **React 19**
-- **Chart.js** for charts, **jsPDF** and **html2canvas** for PDF reports
-- Production version: **Supabase** (Postgres + REST), server-side auth with bcrypt-hashed passwords and signed JWT sessions
+- **Chart.js** for charts, **jsPDF** with **jspdf-autotable** for PDF reports
+- **IBM Plex Sans** and a custom design system in plain CSS, with light and dark tokens
+- Production version: Supabase (Postgres) backend, server-side auth with hashed passwords and signed sessions, and timing data imported from the case management system
 - Demo version: an in-browser data store (`lib/demoStore.js`) that implements the same API actions, seeded with 8 weeks of realistic, date-relative sample data (`lib/demoData.js`)
 
-The UI talks to a single action-based API (`lib/api.js`), so the demo swaps the backend without changing any page components.
+The interface talks to a single action-based API (`lib/api.js`), so the demo swaps the backend without changing the pages.
 
 ## How it was built
 
-The portal was designed and developed with AI-assisted programming, then refined through daily use by the QA team: metrics, workflows and permissions evolved from real feedback.
+Designed and developed with AI-assisted programming, then refined through daily use by the QA team: the metrics, workflows and permissions evolved from real feedback.
 
 ## Run locally
 
@@ -70,18 +68,17 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000.
-
-Deploy for free on [Vercel](https://vercel.com/new) by importing this repository. No environment variables are needed.
+Open http://localhost:3000. Deploy for free on [Vercel](https://vercel.com/new) by importing this repository; no environment variables are needed.
 
 ## Project structure
 
 ```
-app/            Sign-in page and portal shell
-components/     One folder per page (dashboards, kpis, reports, …) plus shared UI
-components/guide/  Welcome tour, per-page guides and the demo bar
-hooks/          Auth and data context
-lib/            API router, demo store, sample data and shared helpers
+app/                 Sign-in page and portal shell
+components/          One folder per page (overview, kpis, reports, …) plus shared UI
+components/guide/    Welcome tour, page guides and the demo strip
+components/layout/   Sidebar navigation
+hooks/               Auth and data context
+lib/                 API router, demo store, sample data, chart theme and helpers
 ```
 
 ---

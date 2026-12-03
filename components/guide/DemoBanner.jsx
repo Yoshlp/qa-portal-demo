@@ -4,7 +4,7 @@ import Modal from '../ui/Modal';
 import { resetDemoData } from '../../lib/demoStore';
 import { toast } from '../ui/Toast';
 
-// Thin strip under the top bar that makes it clear this is a demo.
+// Slim strip at the top of the content area that makes it clear this is a demo.
 export default function DemoBanner({ onOpenGuide, onSwitchUser }) {
   const [confirm, setConfirm] = useState(false);
 
@@ -23,13 +23,13 @@ export default function DemoBanner({ onOpenGuide, onSwitchUser }) {
 
   return (
     <>
-      <div className="demo-banner" role="note">
-        <span className="demo-pill">DEMO</span>
-        <span className="demo-text">Sample data only. Changes are saved in your browser and do not affect anyone else.</span>
+      <div className="demo-strip" role="note">
+        <span className="demo-tag">Demo</span>
+        <span className="demo-text">You are using sample data. Changes stay in your browser.</span>
         <span className="demo-actions">
-          <button onClick={onOpenGuide}>Guide</button>
-          <button onClick={onSwitchUser}>Switch user</button>
-          <button onClick={() => setConfirm(true)}>Reset data</button>
+          <button className="btn btn-sm btn-ghost" onClick={onOpenGuide}>Tour</button>
+          <button className="btn btn-sm btn-ghost" onClick={onSwitchUser}>Switch user</button>
+          <button className="btn btn-sm" onClick={() => setConfirm(true)}>Reset data</button>
         </span>
       </div>
       <Modal
@@ -38,11 +38,11 @@ export default function DemoBanner({ onOpenGuide, onSwitchUser }) {
         title="Reset demo data?"
         footer={<>
           <button className="btn" onClick={() => setConfirm(false)}>Cancel</button>
-          <button className="btn btn-primary" onClick={doReset}>Reset</button>
+          <button className="btn btn-primary" onClick={doReset}>Reset data</button>
         </>}
       >
         <p style={{ fontSize: 14, color: 'var(--text2)', lineHeight: 1.6 }}>
-          This restores the original sample reviews, users and settings. Anything you created or edited will be removed.
+          This restores the original sample reviews, users and settings. Anything you created or edited is removed.
         </p>
       </Modal>
     </>

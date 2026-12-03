@@ -1,10 +1,13 @@
-import '@fontsource-variable/inter';
+import '@fontsource/ibm-plex-sans/400.css';
+import '@fontsource/ibm-plex-sans/500.css';
+import '@fontsource/ibm-plex-sans/600.css';
+import '@fontsource/ibm-plex-sans/700.css';
 import './globals.css';
 import Providers from '../components/layout/Providers';
 
 export const metadata = {
-  title: 'QA Portal — Demo',
-  description: 'Quality assurance portal with KPI dashboards, error tracking and team performance metrics. Demo with sample data.',
+  title: 'QA Portal (demo)',
+  description: 'Quality review portal for case-processing teams: dashboards, KPIs, scorecards and reports. Interactive demo with sample data.',
 };
 
 export default function RootLayout({ children }) {

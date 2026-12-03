@@ -3,7 +3,7 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '../../hooks/useAuth';
 import { useData } from '../../hooks/useData';
-import TopBar from '../../components/layout/TopBar';
+import Sidebar from '../../components/layout/Sidebar';
 import LoadingOverlay from '../../components/layout/LoadingOverlay';
 import Toast from '../../components/ui/Toast';
 import Settings from '../../components/settings/Settings';
@@ -13,35 +13,21 @@ import SubmitDeal from '../../components/submit/SubmitDeal';
 import Reports   from '../../components/reports/Reports';
 import Scorecard from '../../components/scorecard/Scorecard';
 import Progress  from '../../components/progress/Progress';
-import DashPage  from '../../components/dashboards/DashPage';
 import Overview  from '../../components/overview/Overview';
 import KPIs      from '../../components/kpis/KPIs';
 import ToDo      from '../../components/todo/ToDo';
 import PageGuide   from '../../components/guide/PageGuide';
 import WelcomeTour from '../../components/guide/WelcomeTour';
 import DemoBanner  from '../../components/guide/DemoBanner';
+import { GUIDES } from '../../components/guide/guides';
 
-const PAGES = [
-  { id: 'dashboard',  label: 'Accuracy Dashboard' },
-  { id: 'quality',    label: 'Quality Dashboard' },
-  { id: 'overview',   label: 'Overview' },
-  { id: 'submit',     label: 'Submit Deal' },
-  { id: 'reports',    label: 'Reports' },
-  { id: 'team',       label: 'Team' },
-  { id: 'progress',   label: 'Progress' },
-  { id: 'scorecard',  label: 'Scorecard' },
-  { id: 'activity',   label: 'Activity' },
-  { id: 'kpis',       label: 'KPIs' },
-  { id: 'todo',       label: 'To Do' },
-  { id: 'settings',   label: 'Settings' },
-  { id: 'loginqa',    label: 'Logins QA Dashboard' },
-];
+const PAGE_IDS = ['overview', 'submit', 'todo', 'kpis', 'scorecard', 'progress', 'reports', 'activity', 'team', 'settings'];
 
 export default function PortalPage() {
   const { currentUser, isAuthLoading, logout } = useAuth();
   const { S, loadAll } = useData();
   const router = useRouter();
-  const [activePage, setActivePage] = useState('dashboard');
+  const [activePage, setActivePage] = useState('overview');
   const [editDeal,   setEditDeal]   = useState(null);
   const [tourOpen,   setTourOpen]   = useState(false);
 
@@ -72,59 +58,50 @@ export default function PortalPage() {
   }
 
   useEffect(() => {
-    if (!isAuthLoading && !currentUser) {
-      router.replace('/');
-    }
+    if (!isAuthLoading && !currentUser) router.replace('/');
   }, [currentUser, isAuthLoading, router]);
 
   useEffect(() => {
-    if (currentUser && S.clients.length === 0) {
-      loadAll(false);
-    }
+    if (currentUser && S.clients.length === 0) loadAll(false);
   }, [currentUser]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (isAuthLoading || !currentUser) return null;
 
   return (
-    <>
+    <div className="shell">
       <Toast />
       <LoadingOverlay />
-      <TopBar activePage={activePage} onNavigate={navigate} />
-      <DemoBanner onOpenGuide={() => setTourOpen(true)} onSwitchUser={switchUser} />
+      <Sidebar activePage={activePage} onNavigate={navigate} />
       <WelcomeTour open={tourOpen} onClose={() => setTourOpen(false)} user={currentUser} onNavigate={navigate} />
 
       <div className="content">
-        <div className="main">
-          {PAGES.map(p => (
-            <div
-              key={p.id}
-              className={`page${activePage === p.id ? ' active' : ''}`}
-            >
-              <PageGuide pageId={p.id} />
-              {p.id === 'settings'  ? <Settings /> :
-               p.id === 'team'      ? <TeamManagement /> :
-               p.id === 'activity'  ? <ActivityLog /> :
-               p.id === 'submit'    ? <SubmitDeal editDeal={editDeal} onDone={() => setEditDeal(null)} /> :
-               p.id === 'reports'   ? <Reports /> :
-               p.id === 'scorecard' ? <Scorecard /> :
-               p.id === 'progress'  ? <Progress /> :
-               p.id === 'dashboard' ? <DashPage mode="accuracy" openEdit={openEdit} /> :
-               p.id === 'quality'   ? <DashPage mode="quality"  openEdit={openEdit} /> :
-               p.id === 'overview'  ? <Overview openEdit={openEdit} /> :
-               p.id === 'kpis'      ? <KPIs /> :
-               p.id === 'todo'      ? <ToDo /> :
-               p.id === 'loginqa'   ? <DashPage mode="loginqa" openEdit={openEdit} /> : (
-                <div style={{ padding: '2rem 0', color: 'var(--text4)', fontSize: 14 }}>
-                  <div style={{ fontSize: 20, fontWeight: 600, color: 'var(--text1)', marginBottom: '0.5rem' }}>
-                    {p.label}
-                  </div>
-                  Coming soon — Fase 4
+        <DemoBanner onOpenGuide={() => setTourOpen(true)} onSwitchUser={switchUser} />
+        <main className="main">
+          {PAGE_IDS.map(id => (
+            <section key={id} className={`page${activePage === id ? ' active' : ''}`} aria-labelledby={`title-${id}`}>
+              <header className="page-head">
+                <div>
+                  <h1 className="page-title" id={`title-${id}`}>
+                    {id === 'submit' && editDeal ? 'Edit review' : GUIDES[id]?.title}
+                  </h1>
+                  <p className="page-desc">{GUIDES[id]?.what}</p>
                 </div>
-              )}
-            </div>
+              </header>
+              <PageGuide pageId={id} />
+              {id === 'settings'  ? <Settings /> :
+               id === 'team'      ? <TeamManagement /> :
+               id === 'activity'  ? <ActivityLog /> :
+               id === 'submit'    ? <SubmitDeal editDeal={editDeal} onDone={() => setEditDeal(null)} onNavigate={navigate} /> :
+               id === 'reports'   ? <Reports /> :
+               id === 'scorecard' ? <Scorecard /> :
+               id === 'progress'  ? <Progress /> :
+               id === 'overview'  ? <Overview openEdit={openEdit} /> :
+               id === 'kpis'      ? <KPIs /> :
+               id === 'todo'      ? <ToDo /> : null}
+            </section>
           ))}
-        </div>
+        </main>
       </div>
-    </>
+    </div>
   );
 }

@@ -13,10 +13,10 @@ export default function Modal({ open, onClose, title, wide = false, children, fo
 
   return (
     <div className="modal-overlay open" onMouseDown={e => e.target === e.currentTarget && onClose()}>
-      <div className={`modal-box${wide ? ' wide' : ''}`}>
+      <div className={`modal-box${wide ? ' wide' : ''}`} role="dialog" aria-modal="true" aria-label={typeof title === 'string' ? title : undefined}>
         <div className="mhead">
           <div className="mtitle">{title}</div>
-          <button className="mclose" onClick={onClose}>×</button>
+          <button className="mclose" onClick={onClose} aria-label="Close">×</button>
         </div>
         <div className="mbody">{children}</div>
         {footer && <div className="mfoot">{footer}</div>}

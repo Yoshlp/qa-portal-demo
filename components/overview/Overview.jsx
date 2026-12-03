@@ -1,651 +1,483 @@
 'use client';
-import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
+import { useMemo, useState } from 'react';
 import { useData } from '../../hooks/useData';
 import { useAuth } from '../../hooks/useAuth';
-import { fmtD, localDateStr } from '../../lib/constants';
-import MetricCard from '../ui/MetricCard';
-import TrendChart from '../ui/TrendChart';
-import PieChart from '../ui/PieChart';
-import SearchableDropdown from '../ui/SearchableDropdown';
-import DataTable from '../ui/DataTable';
-import { StatusBadge, ImpactBadge, IssueTypeBadge } from '../ui/Badge';
-import { toast } from '../ui/Toast';
-import Modal from '../ui/Modal';
 import { api } from '../../lib/api';
+import { logActivity } from '../../lib/activity';
+import { localDateStr, fmtD, SUBMISSION_TYPES } from '../../lib/constants';
+import SearchableDropdown from '../ui/SearchableDropdown';
+import Chart from '../ui/Chart';
+import Modal from '../ui/Modal';
+import { toast } from '../ui/Toast';
+import { AXIS, yAxis } from '../../lib/chartTheme';
 
-// ── Inline bar chart ──────────────────────────────
-function BarChart({ labels, rates, totals }) {
-  const canvasRef = useRef(null);
-  const chartRef  = useRef(null);
+const TARGET = 20; // analyst issue-rate target (%)
 
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    let cancelled = false;
-    import('chart.js').then(({
-      Chart, BarController, BarElement,
-      CategoryScale, LinearScale, Tooltip, Legend,
-    }) => {
-      if (cancelled) return;
-      Chart.register(BarController, BarElement, CategoryScale, LinearScale, Tooltip, Legend);
-      if (chartRef.current) { chartRef.current.destroy(); chartRef.current = null; }
-      if (!canvasRef.current || !labels?.length) return;
+const PERIODS = [
+  { id: '4w',  label: '4 weeks', weeks: 4 },
+  { id: 'mtd', label: 'This month' },
+  { id: '8w',  label: '8 weeks', weeks: 8 },
+  { id: 'all', label: 'All time' },
+];
 
-      const bgColors = rates.map(r => r > 20 ? 'rgba(192,57,43,.7)' : r > 15 ? 'rgba(230,81,0,.7)' : 'rgba(46,125,50,.7)');
-      const bColors  = rates.map(r => r > 20 ? '#c0392b' : r > 15 ? '#e65100' : '#2e7d32');
-
-      chartRef.current = new Chart(canvasRef.current, {
-        type: 'bar',
-        data: {
-          labels,
-          datasets: [
-            { label: 'Issue rate %', data: rates,  backgroundColor: bgColors, borderColor: bColors, borderWidth: 1, yAxisID: 'y'  },
-            { label: 'Reviews',      data: totals, backgroundColor: 'rgba(26,86,219,.3)', borderColor: '#1a56db', borderWidth: 1, yAxisID: 'y1' },
-          ],
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: {
-            legend: { labels: { font: { size: 11 } } },
-            tooltip: { mode: 'index', intersect: false },
-          },
-          scales: {
-            x:  { grid: { color: 'rgba(0,0,0,.05)' }, ticks: { font: { size: 10 }, maxRotation: 35 } },
-            y:  { beginAtZero: true, max: 100, grid: { color: 'rgba(0,0,0,.05)' }, ticks: { font: { size: 10 } }, title: { display: true, text: 'Issue rate %' } },
-            y1: { position: 'right', grid: { display: false }, beginAtZero: true, ticks: { font: { size: 10 } }, title: { display: true, text: 'Reviews' } },
-          },
-        },
-      });
-    });
-    return () => {
-      cancelled = true;
-      if (chartRef.current) { chartRef.current.destroy(); chartRef.current = null; }
-    };
-  }, [labels, rates, totals]);
-
-  return <div style={{ height: 260 }}><canvas ref={canvasRef} /></div>;
+function periodRange(id) {
+  const today = new Date();
+  const to = localDateStr(today);
+  if (id === 'all') return { from: '', to: '' };
+  if (id === 'mtd') return { from: localDateStr(new Date(today.getFullYear(), today.getMonth(), 1)), to };
+  // Whole weeks: from the Monday (weeks - 1) weeks ago through today
+  const p = PERIODS.find(x => x.id === id);
+  const f = new Date(today);
+  f.setDate(f.getDate() + (f.getDay() === 0 ? -6 : 1 - f.getDay()) - (p.weeks - 1) * 7);
+  return { from: localDateStr(f), to };
 }
-
-// ── Copy deal ID button ────────────────────────────
-function CopyIdBtn({ id }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <button
-      onClick={e => { e.preventDefault(); e.stopPropagation(); navigator.clipboard.writeText(id).catch(() => {}); setCopied(true); setTimeout(() => setCopied(false), 1500); }}
-      title="Copy deal ID"
-      style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '3px 5px', marginLeft: 1, borderRadius: 4, color: copied ? '#2e7d32' : 'var(--text4)', transition: 'color .2s', lineHeight: 1, verticalAlign: 'middle' }}
-    >
-      {copied
-        ? <span style={{ fontSize: 11, fontWeight: 700 }}>✓</span>
-        : <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-      }
-    </button>
-  );
-}
-
-// ── Helpers ───────────────────────────────────────
-function rateColor(r) { return r > 20 ? '#c0392b' : r > 10 ? '#e65100' : '#2e7d32'; }
 
 function weekKey(dateStr) {
-  const d = new Date(dateStr);
-  if (isNaN(d)) return '';
-  const day  = d.getDay() || 7;
-  d.setDate(d.getDate() + 4 - day);
-  const yr   = d.getFullYear();
-  const jan1 = new Date(yr, 0, 1);
-  const wk   = Math.ceil(((d - jan1) / 86400000 + 1) / 7);
-  return `${yr}-W${String(wk).padStart(2, '0')}`;
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  dt.setDate(dt.getDate() + (dt.getDay() === 0 ? -6 : 1 - dt.getDay()));
+  return localDateStr(dt);
 }
-function monthKey(d) { return String(d || '').slice(0, 7); }
+const shortDate = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); };
+const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
+const fmtMins = m => (m == null || isNaN(m) ? '—' : `${Math.round(m)} min`);
 
-// ═══════════════════════════════════════════════════
-// MAIN Overview
-// ═══════════════════════════════════════════════════
+function rateTone(r) { return r > TARGET ? 'var(--bad)' : r > TARGET - 5 ? 'var(--warn)' : 'var(--ok)'; }
+
+function Result({ d }) {
+  if (d.accStatus === 'Issue Found') {
+    return <span className="badge b-red"><span className="dot" style={{ background: 'currentColor' }} />{d.accIssueType || 'Issue found'}</span>;
+  }
+  return <span className="badge b-green"><span className="dot" style={{ background: 'currentColor' }} />No issues</span>;
+}
+function Impact({ v }) {
+  if (!v) return <span style={{ color: 'var(--text5)' }}>—</span>;
+  const cls = v === 'High' ? 'b-red' : v === 'Medium' ? 'b-amber' : 'b-gray';
+  return <span className={`badge ${cls}`}>{v}</span>;
+}
+function Delta({ now, prev, invert, unit = '' }) {
+  if (prev == null || isNaN(prev) || prev === 0 && now === 0) return null;
+  const diff = Math.round((now - prev) * 10) / 10;
+  if (diff === 0) return <span className="metric-sub">Same as previous period</span>;
+  const good = invert ? diff < 0 : diff > 0;
+  return (
+    <span className="metric-sub" style={{ color: good ? 'var(--ok)' : 'var(--bad)' }}>
+      {diff > 0 ? '▲' : '▼'} {Math.abs(diff)}{unit} vs previous period
+    </span>
+  );
+}
+
 export default function Overview({ openEdit }) {
   const { S, loadAll } = useData();
-  const { canEditDeal, isViewer, canChallenge, currentUser } = useAuth();
+  const { currentUser, canEditDeal, canChallenge } = useAuth();
 
-  // ── Filters ──────────────────────────────────────
-  const [searchId,  setSearchId]  = useState('');
-  const [mode,      setMode]      = useState('both');
-  const [from,      setFrom]      = useState('');
-  const [to,        setTo]        = useState('');
-  const [tl,        setTl]        = useState('');
-  const [analyst,   setAnalyst]   = useState('');
-  const [client,    setClient]    = useState('');
-  const [status,    setStatus]    = useState('');
-  const [submitter, setSubmitter] = useState('');
-  const [impact,    setImpact]    = useState('');
-  const [issueType, setIssueType] = useState('');
-  const [trendMode, setTrendMode] = useState('week');
-  const [subType,   setSubType]   = useState('');
-  const [descDeal,        setDescDeal]        = useState(null);
-  const [challengeDeal,   setChallengeDeal]   = useState(null);
-  const [challengeReason, setChallengeReason] = useState('');
-  const [challengeSaving, setChallengeSaving] = useState(false);
+  const [period, setPeriod]   = useState('4w');
+  const [tl, setTl]           = useState('');
+  const [analyst, setAnalyst] = useState('');
+  const [client, setClient]   = useState('');
+  const [type, setType]       = useState('');
 
-  const tlOpts = useMemo(() => S.teamLeaders.map(t => t.name).sort(), [S.teamLeaders]);
-  const anOpts = useMemo(() => S.analysts.map(a => a.name).sort(),    [S.analysts]);
-  const clOpts = useMemo(() => S.clients.map(c => c.name).sort(),     [S.clients]);
-  const itOpts = useMemo(() => {
-    const names = new Set([...S.issueTypes.map(t => t.name), ...S.qualityIssueTypes.map(t => t.name)]);
-    return [...names].sort();
-  }, [S.issueTypes, S.qualityIssueTypes]);
-  const submitterOpts = useMemo(
-    () => [...new Set(S.deals.map(d => d.submittedBy).filter(Boolean))].sort(),
-    [S.deals]
-  );
+  // Case list controls
+  const [q, setQ]           = useState('');
+  const [result, setResult] = useState('');
+  const [page, setPage]     = useState(1);
+  const PAGE = 12;
 
-  function clearFilters() {
-    setSearchId(''); setMode('both'); setFrom(''); setTo('');
-    setTl(''); setAnalyst(''); setClient(''); setStatus(''); setSubmitter(''); setImpact(''); setIssueType(''); setSubType('');
+  const [view, setView]           = useState(null);
+  const [confirmDel, setConfirmDel] = useState(null);
+  const [dispute, setDispute]     = useState(null);
+  const [reason, setReason]       = useState('');
+
+  const range = periodRange(period);
+
+  const filtered = useMemo(() => S.deals.filter(d => {
+    if (range.from && d.date < range.from) return false;
+    if (range.to && d.date > range.to) return false;
+    if (tl && d.tl !== tl) return false;
+    if (analyst && d.analyst !== analyst) return false;
+    if (client && d.client !== client) return false;
+    if (type && d.submissionType !== type) return false;
+    return true;
+  }), [S.deals, range.from, range.to, tl, analyst, client, type]);
+
+  // Same filters, previous period of equal length (for the deltas)
+  const previous = useMemo(() => {
+    if (!range.from) return null;
+    const [y, m, d] = range.from.split('-').map(Number);
+    const start = new Date(y, m - 1, d);
+    const [y2, m2, d2] = range.to.split('-').map(Number);
+    const len = Math.round((new Date(y2, m2 - 1, d2) - start) / 864e5) + 1;
+    const pTo = new Date(start); pTo.setDate(pTo.getDate() - 1);
+    const pFrom = new Date(start); pFrom.setDate(pFrom.getDate() - len);
+    const f = localDateStr(pFrom), t = localDateStr(pTo);
+    const rows = S.deals.filter(x => x.date >= f && x.date <= t
+      && (!tl || x.tl === tl) && (!analyst || x.analyst === analyst) && (!client || x.client === client) && (!type || x.submissionType === type));
+    return rows.length ? rows : null;
+  }, [S.deals, range.from, range.to, tl, analyst, client, type]);
+
+  function stats(rows) {
+    const total  = rows.length;
+    const issues = rows.filter(d => d.accStatus === 'Issue Found').length;
+    const high   = rows.filter(d => d.accImpact === 'High').length;
+    const timed  = rows.filter(d => d.handleMins);
+    const mins   = timed.length ? timed.reduce((s, d) => s + d.handleMins, 0) / timed.length : null;
+    return { total, issues, high, rate: pct(issues, total), mins };
   }
+  const cur  = stats(filtered);
+  const prev = previous ? stats(previous) : null;
 
-  // ── Filtered deals ────────────────────────────────
-  const filtered = useMemo(() => {
-    const sid = searchId.toLowerCase().trim();
-    return S.deals.filter(d => {
-      if ((d.submissionType || 'QA Review') === 'Login QA') return false;
-      if (tl      && d.tl      !== tl)      return false;
-      if (analyst && d.analyst !== analyst) return false;
-      if (client  && d.client  !== client)  return false;
-      if (from    && localDateStr(d.createdAt) < from) return false;
-      if (to      && localDateStr(d.createdAt) > to)   return false;
-      if (sid     && !String(d.dealId || '').toLowerCase().includes(sid)) return false;
-      if (mode === 'accuracy' && !d.accStatus)  return false;
-      if (mode === 'quality'  && !d.qualStatus) return false;
-      if (impact) {
-        const ok = (mode !== 'quality'  && d.accImpact  === impact) ||
-                   (mode !== 'accuracy' && d.qualImpact === impact);
-        if (!ok) return false;
-      }
-      if (issueType) {
-        const ok = (mode !== 'quality'  && d.accIssueType  === issueType) ||
-                   (mode !== 'accuracy' && d.qualIssueType === issueType);
-        if (!ok) return false;
-      }
-      if (status === 'Issue Found') {
-        const ok = (mode !== 'quality'  && d.accStatus  === 'Issue Found') ||
-                   (mode !== 'accuracy' && d.qualStatus === 'Issue Found');
-        if (!ok) return false;
-      }
-      if (status === 'No Issues') {
-        const accOk  = !d.accStatus  || d.accStatus  === 'No Issues';
-        const qualOk = !d.qualStatus || d.qualStatus === 'No Issues';
-        if (mode === 'accuracy' && !accOk)             return false;
-        if (mode === 'quality'  && !qualOk)            return false;
-        if (mode === 'both'     && !(accOk && qualOk)) return false;
-      }
-      if (subType && (d.submissionType || 'QA Review') !== subType) return false;
-      if (submitter && d.submittedBy !== submitter) return false;
-      return true;
-    });
-  }, [S.deals, tl, analyst, client, from, to, searchId, mode, impact, issueType, status, subType, submitter]);
-
-  // ── Metrics ───────────────────────────────────────
-  const metrics = useMemo(() => {
-    const total    = filtered.length;
-    const accIss   = mode !== 'quality'  ? filtered.filter(d => d.accStatus  === 'Issue Found').length : 0;
-    const qualIss  = mode !== 'accuracy' ? filtered.filter(d => d.qualStatus === 'Issue Found').length : 0;
-    const combined = total ? Math.round((accIss + qualIss) / total * 100) : 0;
-    const highImp  = filtered.filter(d =>
-      (mode !== 'quality'  && d.accImpact  === 'High') ||
-      (mode !== 'accuracy' && d.qualImpact === 'High')
-    ).length;
-    const highRate = total ? Math.round(highImp / total * 100) : 0;
-    return { total, accIss, qualIss, combined, highImp, highRate };
-  }, [filtered, mode]);
-
-  // ── Trend: accuracy issues vs quality issues ──────
-  const trend = useMemo(() => {
-    const buckets = {};
+  // Weekly trend
+  const weekly = useMemo(() => {
+    const map = {};
     filtered.forEach(d => {
-      const key = trendMode === 'week' ? weekKey(d.createdAt) : monthKey(localDateStr(d.createdAt));
-      if (!key) return;
-      if (!buckets[key]) buckets[key] = { acc: 0, qual: 0 };
-      if (d.accStatus  === 'Issue Found') buckets[key].acc++;
-      if (d.qualStatus === 'Issue Found') buckets[key].qual++;
+      const k = weekKey(d.date);
+      map[k] = map[k] || { total: 0, issues: 0 };
+      map[k].total++;
+      if (d.accStatus === 'Issue Found') map[k].issues++;
     });
-    const labels = Object.keys(buckets).sort();
-    return {
-      labels,
-      datasets: [
-        { label: 'Accuracy issues', data: labels.map(k => buckets[k].acc),  borderColor: '#c0392b', backgroundColor: 'rgba(192,57,43,.08)', tension: 0.35, fill: true, pointRadius: 3 },
-        { label: 'Quality issues',  data: labels.map(k => buckets[k].qual), borderColor: '#e65100', backgroundColor: 'rgba(230,81,0,.08)',   tension: 0.35, fill: true, pointRadius: 3 },
-      ],
-    };
-  }, [filtered, trendMode]);
-
-  // ── Combined status distribution pie ──────────────
-  const pieStatus = useMemo(() => ({
-    labels: ['Acc: No Issues', 'Acc: Issue Found', 'Q: No Issues', 'Q: Quality Issue'],
-    data:   [
-      filtered.filter(d => d.accStatus  === 'No Issues').length,
-      filtered.filter(d => d.accStatus  === 'Issue Found').length,
-      filtered.filter(d => d.qualStatus === 'No Issues').length,
-      filtered.filter(d => d.qualStatus === 'Issue Found').length,
-    ],
-    colors: ['#2e7d32', '#c0392b', '#66bb6a', '#e65100'],
-  }), [filtered]);
-
-  // ── Accuracy issue types pie ──────────────────────
-  const pieAccTypes = useMemo(() => {
-    const iss    = filtered.filter(d => d.accStatus === 'Issue Found');
-    const labels = S.issueTypes.map(t => t.name);
-    return {
-      labels,
-      data:   labels.map(n => iss.filter(d => d.accIssueType === n).length),
-      colors: ['#6b21a8', '#1a56db', '#e65100', '#666', '#2e7d32', '#c0392b', '#854f0b'],
-    };
-  }, [filtered, S.issueTypes]);
-
-  // ── Quality issue types pie ───────────────────────
-  const pieQualTypes = useMemo(() => {
-    const iss    = filtered.filter(d => d.qualStatus === 'Issue Found');
-    const labels = S.qualityIssueTypes.map(t => t.name);
-    return {
-      labels,
-      data:   labels.map(n => iss.filter(d => d.qualIssueType === n).length),
-      colors: ['#c0392b', '#e65100', '#854f0b', '#6b21a8', '#666'],
-    };
-  }, [filtered, S.qualityIssueTypes]);
-
-  // ── Impact distribution pie ───────────────────────
-  const pieImpact = useMemo(() => {
-    const cnt = imp => filtered.filter(d =>
-      (mode !== 'quality'  && d.accImpact  === imp) ||
-      (mode !== 'accuracy' && d.qualImpact === imp)
-    ).length;
-    return {
-      labels: ['Low', 'Medium', 'High'],
-      data:   ['Low', 'Medium', 'High'].map(cnt),
-      colors: ['#2e7d32', '#e65100', '#c0392b'],
-    };
-  }, [filtered, mode]);
-
-  // ── Bar: issue rate by analyst (top 10) ───────────
-  const barAnalyst = useMemo(() => {
-    const activeNames = new Set(S.analysts.map(a => a.name));
-    const names  = [...new Set(filtered.map(d => d.analyst).filter(n => n && activeNames.has(n)))];
-    const ranked = names.map(name => {
-      const g   = filtered.filter(d => d.analyst === name);
-      const iss = g.filter(d => d.accStatus === 'Issue Found' || d.qualStatus === 'Issue Found').length;
-      return { name, total: g.length, rate: g.length ? Math.round(iss / g.length * 100) : 0 };
-    }).filter(r => r.total > 0).sort((a, b) => b.rate - a.rate).slice(0, 10);
-    return { labels: ranked.map(r => r.name), rates: ranked.map(r => r.rate), totals: ranked.map(r => r.total) };
+    const keys = Object.keys(map).sort();
+    return { labels: keys.map(k => `Week of ${shortDate(k)}`), short: keys.map(shortDate), totals: keys.map(k => map[k].total), rates: keys.map(k => pct(map[k].issues, map[k].total)) };
   }, [filtered]);
 
-  // ── Bar: issue rate by client (top 10) ────────────
-  const barClient = useMemo(() => {
-    const names  = [...new Set(filtered.map(d => d.client).filter(Boolean))];
-    const ranked = names.map(name => {
-      const g   = filtered.filter(d => d.client === name);
-      const iss = g.filter(d => d.accStatus === 'Issue Found' || d.qualStatus === 'Issue Found').length;
-      return { name, total: g.length, rate: g.length ? Math.round(iss / g.length * 100) : 0 };
-    }).filter(r => r.total > 0).sort((a, b) => b.rate - a.rate).slice(0, 10);
-    return { labels: ranked.map(r => r.name), rates: ranked.map(r => r.rate), totals: ranked.map(r => r.total) };
+  // Issues by type
+  const byType = useMemo(() => {
+    const map = {};
+    filtered.forEach(d => { if (d.accStatus === 'Issue Found') map[d.accIssueType || 'Other'] = (map[d.accIssueType || 'Other'] || 0) + 1; });
+    return Object.entries(map).sort((a, b) => b[1] - a[1]);
   }, [filtered]);
 
-  // ── Delete handlers ───────────────────────────────
-  const handleDeleteOne = useCallback(async (deal) => {
-    if (!canEditDeal(deal)) { toast('You can only delete deals you submitted.', 'err'); return; }
-    if (!confirm('Delete this deal? This cannot be undone.')) return;
-    try {
-      await api({ action: 'deleteDeal', id: deal.id });
-      toast('Deal deleted.', 'ok');
-      loadAll(true);
-    } catch {
-      toast('Error deleting. Try again.', 'err');
-    }
-  }, [canEditDeal, loadAll]);
+  // Per analyst
+  const analysts = useMemo(() => {
+    const map = {};
+    filtered.forEach(d => {
+      const a = map[d.analyst] = map[d.analyst] || { name: d.analyst, total: 0, issues: 0, high: 0, mins: 0, timed: 0 };
+      a.total++;
+      if (d.accStatus === 'Issue Found') a.issues++;
+      if (d.accImpact === 'High') a.high++;
+      if (d.handleMins) { a.mins += d.handleMins; a.timed++; }
+    });
+    return Object.values(map).map(a => ({ ...a, rate: pct(a.issues, a.total), avgMins: a.timed ? a.mins / a.timed : null }))
+      .sort((a, b) => b.rate - a.rate);
+  }, [filtered]);
 
-  // ── Table columns (vary by mode) ──────────────────
-  const columns = useMemo(() => {
-    const cols = [
-      { key: 'createdAt', label: 'Date',       sortable: true, render: r => fmtD(localDateStr(r.createdAt)) },
-      { key: 'dealId',  label: 'Deal ID',     sortable: true, render: r => (
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 0 }}>
-          {r.dealUrl
-            ? <a href={r.dealUrl} target="_blank" rel="noreferrer" style={{ color: '#1a56db' }}>{r.dealId || '—'} ↗</a>
-            : <code style={{ fontSize: 12 }}>{r.dealId || '—'}</code>}
-          {r.dealId && <CopyIdBtn id={r.dealId} />}
-        </span>
-      ) },
-      { key: 'client',  label: 'Client',      sortable: true, toggleable: true },
-      { key: 'tl',      label: 'Team Leader', sortable: true, toggleable: true },
-      { key: 'analyst', label: 'Analyst',     sortable: true, toggleable: true },
-    ];
-    if (mode !== 'quality') {
-      cols.push({ key: 'accStatus',    label: 'Acc Status',    sortable: true, render: r => <StatusBadge value={r.accStatus} /> });
-      cols.push({ key: 'accImpact',    label: 'Acc Impact',    sortable: true, toggleable: true, render: r => <ImpactBadge value={r.accImpact} /> });
-      cols.push({ key: 'accIssueType', label: 'Acc Issue Type',sortable: true, toggleable: true, render: r => <IssueTypeBadge value={r.accIssueType} /> });
-      cols.push({ key: 'accDesc', label: 'Acc Description', toggleable: true, render: r => {
-        const desc = r.accDesc;
-        if (!desc || !String(desc).trim()) return <span style={{ color: 'var(--text5)' }}>—</span>;
-        const snippet = String(desc).slice(0, 45) + (String(desc).length > 45 ? '…' : '');
-        return <span style={{ color: '#1a56db', cursor: 'pointer', fontSize: 12 }} onClick={() => setDescDeal({ deal: r, section: 'accuracy' })}>{snippet}</span>;
-      }});
-    }
-    if (mode !== 'accuracy') {
-      cols.push({ key: 'qualStatus',    label: 'Qual Status',    sortable: true, render: r => <StatusBadge value={r.qualStatus} /> });
-      cols.push({ key: 'qualImpact',    label: 'Qual Impact',    sortable: true, toggleable: true, render: r => <ImpactBadge value={r.qualImpact} /> });
-      cols.push({ key: 'qualIssueType', label: 'Qual Issue Type',sortable: true, toggleable: true, render: r => <IssueTypeBadge value={r.qualIssueType} /> });
-      cols.push({ key: 'qualDesc', label: 'Qual Description', toggleable: true, render: r => {
-        const desc = r.qualDesc;
-        if (!desc || !String(desc).trim()) return <span style={{ color: 'var(--text5)' }}>—</span>;
-        const snippet = String(desc).slice(0, 45) + (String(desc).length > 45 ? '…' : '');
-        return <span style={{ color: '#1a56db', cursor: 'pointer', fontSize: 12 }} onClick={() => setDescDeal({ deal: r, section: 'quality' })}>{snippet}</span>;
-      }});
-    }
-    cols.push({ key: 'submissionType', label: 'Type', sortable: true, toggleable: true,
-      render: r => {
-        const t = r.submissionType || 'QA Review';
-        return <span className={`badge ${t === 'Login' ? 'b-amber' : 'b-blue'}`} style={{ fontSize: 11 }}>{t === 'Login' ? 'L' : 'QR'}</span>;
-      }});
-    cols.push({ key: 'submittedBy', label: 'Submitted by', sortable: true, toggleable: true,
-      render: r => (
-        <span style={{ fontSize: 12, color: 'var(--text3)' }}>
-          {r.submittedBy || '—'}
-          {r.editedBy && (
-            <span style={{ color: 'var(--text5)', fontStyle: 'italic' }}> (Edited by {r.editedBy})</span>
-          )}
-        </span>
-      )});
-    cols.push({ label: 'Actions', sortable: false, toggleable: false,
-      render: r => canEditDeal(r) ? (
-        <span style={{ display: 'flex', gap: 4 }}>
-          <button className="btn btn-sm" onClick={() => openEdit && openEdit(r)}>Edit</button>
-          <button className="btn btn-sm btn-danger" onClick={() => handleDeleteOne(r)}>Delete</button>
-        </span>
-      ) : canChallenge() ? (
-        <button className="btn btn-sm" style={{ borderColor: '#f59e0b', color: '#92400e', background: 'transparent' }}
-          onClick={() => { setChallengeDeal(r); setChallengeReason(''); }}>
-          Challenge
-        </button>
-      ) : null });
-    return cols;
-  }, [mode, canEditDeal, openEdit, handleDeleteOne]);
+  // Per client
+  const clients = useMemo(() => {
+    const map = {};
+    filtered.forEach(d => {
+      const c = map[d.client] = map[d.client] || { name: d.client, total: 0, issues: 0 };
+      c.total++; if (d.accStatus === 'Issue Found') c.issues++;
+    });
+    return Object.values(map).map(c => ({ ...c, rate: pct(c.issues, c.total) })).sort((a, b) => b.rate - a.rate).slice(0, 6);
+  }, [filtered]);
 
-  async function submitChallenge() {
-    if (!challengeReason.trim()) { toast('Please describe the reason for your challenge.', 'err'); return; }
-    setChallengeSaving(true);
-    await api({ action: 'saveChallenge', data: JSON.stringify({
-      dealId:      challengeDeal.dealId,
-      dealDbId:    challengeDeal.id,
-      analyst:     challengeDeal.analyst,
-      client:      challengeDeal.client,
-      dealDate:    challengeDeal.date,
-      submittedBy: currentUser?.name,
-      reason:      challengeReason.trim(),
-    })});
-    setChallengeSaving(false);
-    setChallengeDeal(null);
-    setChallengeReason('');
-    toast('Challenge submitted. An approver will review it shortly.', 'ok');
-    loadAll(false);
+  // Case list
+  const cases = useMemo(() => {
+    const term = q.trim().toLowerCase();
+    return filtered.filter(d => {
+      if (result === 'issue' && d.accStatus !== 'Issue Found') return false;
+      if (result === 'clean' && d.accStatus === 'Issue Found') return false;
+      if (result === 'high' && d.accImpact !== 'High') return false;
+      if (term && !`${d.dealId} ${d.analyst} ${d.client}`.toLowerCase().includes(term)) return false;
+      return true;
+    }).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+  }, [filtered, q, result]);
+  const pages = Math.max(1, Math.ceil(cases.length / PAGE));
+  const curPage = Math.min(page, pages);
+  const shown = cases.slice((curPage - 1) * PAGE, curPage * PAGE);
+
+  const tlOpts      = useMemo(() => S.teamLeaders.map(t => t.name), [S.teamLeaders]);
+  const analystOpts = useMemo(() => S.analysts.map(a => a.name), [S.analysts]);
+  const clientOpts  = useMemo(() => S.clients.map(c => c.name), [S.clients]);
+  const anyFilter = tl || analyst || client || type;
+
+  function resetFilters() { setTl(''); setAnalyst(''); setClient(''); setType(''); setPage(1); }
+
+  async function doDelete() {
+    const d = confirmDel;
+    const res = await api({ action: 'deleteDeal', id: d.id });
+    setConfirmDel(null); setView(null);
+    if (res.success) {
+      logActivity('del', `Deleted review of case ${d.dealId}`, currentUser?.name);
+      toast('Review deleted.', 'ok');
+      loadAll(false);
+    } else toast(res.error || 'Could not delete the review.', 'err');
   }
 
-  async function handleDelete(ids, done) {
-    const count = ids.length;
-    if (!confirm(`Delete ${count} deal${count !== 1 ? 's' : ''}? This cannot be undone.`)) return;
-    try {
-      await Promise.all(ids.map(id => api({ action: 'deleteDeal', id })));
-      toast(`Deleted ${count} deal${count !== 1 ? 's' : ''}.`, 'ok');
-      done();
-      loadAll(true);
-    } catch {
-      toast('Error deleting. Try again.', 'err');
-    }
+  async function sendDispute() {
+    if (!reason.trim()) { toast('Explain why the review should change.', 'err'); return; }
+    const d = dispute;
+    const res = await api({ action: 'saveChallenge', data: JSON.stringify({
+      dealId: d.dealId, dealDbId: d.id, analyst: d.analyst, client: d.client, dealDate: d.date,
+      submittedBy: currentUser?.name, reason: reason.trim(),
+    }) });
+    if (res.success) {
+      logActivity('info', `Disputed the review of case ${d.dealId}`, currentUser?.name);
+      toast('Dispute sent to the QA team.', 'ok');
+      setDispute(null); setReason(''); setView(null);
+      loadAll(false);
+    } else toast(res.error || 'Could not send the dispute.', 'err');
   }
 
-  const FG = { display: 'flex', flexDirection: 'column', gap: 2, minWidth: 120 };
+  const disputed = useMemo(() => new Set(S.challenges.map(c => c.dealDbId)), [S.challenges]);
 
   return (
     <div>
-      {/* ── Header + filters ── */}
-      <div className="sh" style={{ flexWrap: 'wrap', gap: '.75rem', marginBottom: '1rem' }}>
-        <div className="stitle">Overview Dashboard</div>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-          <div className="search-bar">
-            <span>&#128269;</span>
-            <input type="text" placeholder="Search by Deal ID..." value={searchId}
-              onChange={e => setSearchId(e.target.value)} style={{ minWidth: 160 }} />
-          </div>
-          <div style={{ minWidth: 150 }}>
-            <SearchableDropdown options={tlOpts} value={tl} onChange={setTl}
-              placeholder="All TLs" allowBlank blankLabel="All TLs" />
-          </div>
-          <div style={{ minWidth: 140 }}>
-            <SearchableDropdown options={anOpts} value={analyst} onChange={setAnalyst}
-              placeholder="All analysts" allowBlank blankLabel="All analysts" />
-          </div>
-          <div style={{ minWidth: 140 }}>
-            <SearchableDropdown options={clOpts} value={client} onChange={setClient}
-              placeholder="All clients" allowBlank blankLabel="All clients" />
-          </div>
-          <div style={{ minWidth: 140 }}>
-            <SearchableDropdown options={submitterOpts} value={submitter} onChange={setSubmitter}
-              placeholder="All submitters" allowBlank blankLabel="All submitters" />
-          </div>
-          <div style={{ minWidth: 150 }}>
-            <SearchableDropdown options={itOpts} value={issueType} onChange={setIssueType}
-              placeholder="All issue types" allowBlank blankLabel="All issue types" />
-          </div>
-          <div style={{ minWidth: 140 }}>
-            <SearchableDropdown
-              options={['Issue Found', 'No Issues']}
-              value={status} onChange={setStatus}
-              placeholder="All statuses" allowBlank blankLabel="All statuses" />
-          </div>
-          <select value={impact} onChange={e => setImpact(e.target.value)}
-            style={{ width: 'auto', minWidth: 110, padding: '8px 32px 8px 10px', fontSize: 13 }}>
-            <option value="">All impacts</option>
-            <option>Low</option>
-            <option>Medium</option>
-            <option>High</option>
-            <option>N/A</option>
-          </select>
-          <select value={mode} onChange={e => setMode(e.target.value)}
-            style={{ width: 'auto', minWidth: 120, padding: '8px 32px 8px 10px', fontSize: 13 }}>
-            <option value="both">Both</option>
-            <option value="accuracy">Accuracy</option>
-            <option value="quality">Quality</option>
-          </select>
-          <div style={FG}>
-            <label style={{ margin: 0, fontSize: 11 }}>From</label>
-            <input type="date" value={from} onChange={e => setFrom(e.target.value)}
-              style={{ width: 'auto', minWidth: 120, padding: '7px 10px', fontSize: 13 }} />
-          </div>
-          <div style={FG}>
-            <label style={{ margin: 0, fontSize: 11 }}>To</label>
-            <input type="date" value={to} onChange={e => setTo(e.target.value)}
-              style={{ width: 'auto', minWidth: 120, padding: '7px 10px', fontSize: 13 }} />
-          </div>
-          <select value={subType} onChange={e => setSubType(e.target.value)}
-            style={{ width: 'auto', minWidth: 120, padding: '8px 32px 8px 10px', fontSize: 13 }}>
-            <option value="">All types</option>
-            <option value="QA Review">QA Review</option>
-            <option value="Login">Login</option>
-          </select>
-          <button className="btn btn-sm" onClick={clearFilters}
-            style={{ fontSize: 11, padding: '5px 8px', color: 'var(--text4)' }}>× clear</button>
+      {/* ── Filters ── */}
+      <div className="card" style={{ padding: 14, display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+        <div className="seg" role="group" aria-label="Period">
+          {PERIODS.map(p => (
+            <button key={p.id} className={period === p.id ? 'active' : ''} aria-pressed={period === p.id}
+              onClick={() => { setPeriod(p.id); setPage(1); }}>{p.label}</button>
+          ))}
+        </div>
+        <div style={{ width: 180 }}><SearchableDropdown options={tlOpts} value={tl} onChange={v => { setTl(v); setPage(1); }} placeholder="All team leaders" allowBlank blankLabel="All team leaders" /></div>
+        <div style={{ width: 180 }}><SearchableDropdown options={analystOpts} value={analyst} onChange={v => { setAnalyst(v); setPage(1); }} placeholder="All analysts" allowBlank blankLabel="All analysts" /></div>
+        <div style={{ width: 190 }}><SearchableDropdown options={clientOpts} value={client} onChange={v => { setClient(v); setPage(1); }} placeholder="All clients" allowBlank blankLabel="All clients" /></div>
+        <select aria-label="Review type" value={type} onChange={e => { setType(e.target.value); setPage(1); }} style={{ width: 170 }}>
+          <option value="">All review types</option>
+          {SUBMISSION_TYPES.map(t => <option key={t.name} value={t.name}>{t.name}</option>)}
+        </select>
+        {anyFilter && <button className="btn btn-ghost btn-sm" onClick={resetFilters}>Clear filters</button>}
+      </div>
+
+      {/* ── Headline numbers ── */}
+      <div className="grid4" style={{ marginBottom: 16 }}>
+        <div className="metric">
+          <div className="metric-label">Cases reviewed</div>
+          <div className="metric-val">{cur.total.toLocaleString()}</div>
+          {prev && <Delta now={cur.total} prev={prev.total} />}
+        </div>
+        <div className="metric">
+          <div className="metric-label">Issue rate <span style={{ color: 'var(--text5)' }}>(target {TARGET}% or less)</span></div>
+          <div className="metric-val" style={{ color: rateTone(cur.rate) }}>{cur.rate}%</div>
+          {prev ? <Delta now={cur.rate} prev={prev.rate} invert unit=" pts" /> : <span className="metric-sub">{cur.issues} cases with issues</span>}
+        </div>
+        <div className="metric">
+          <div className="metric-label">High-impact issues</div>
+          <div className="metric-val">{cur.high}</div>
+          <span className="metric-sub">{pct(cur.high, cur.total)}% of reviewed cases</span>
+        </div>
+        <div className="metric">
+          <div className="metric-label">Avg handling time</div>
+          <div className="metric-val">{cur.mins ? Math.round(cur.mins) : '—'}<span style={{ fontSize: 15, fontWeight: 500, color: 'var(--muted)', marginLeft: 4 }}>min</span></div>
+          <span className="metric-sub">From the case management system</span>
         </div>
       </div>
 
-      {/* ── Metrics ── */}
-      <div className="grid5" style={{ marginBottom: '1rem' }}>
-        <MetricCard label="Total reviews"        value={metrics.total} />
-        <MetricCard label="Accuracy issues"      value={metrics.accIss}  color="#c0392b" />
-        <MetricCard label="Quality issues"       value={metrics.qualIss} color="#e65100" />
-        <MetricCard label="Combined rate"        value={`${metrics.combined}%`} color={rateColor(metrics.combined)} />
-        <MetricCard label="High impact issues"
-          value={metrics.highImp} pct={metrics.highRate || undefined}
-          color="#c0392b" />
-      </div>
-
-      {/* ── Trend + Combined status pie ── */}
-      <div className="grid2" style={{ marginBottom: '1rem' }}>
+      {/* ── Trend + issue types ── */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1.7fr) minmax(0,1fr)', gap: 16 }} className="ov-row">
         <div className="card">
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '.75rem', flexWrap: 'wrap', gap: '.5rem' }}>
-            <div className="card-title" style={{ margin: 0 }}>Issues over time (Accuracy vs Quality)</div>
-            <div style={{ display: 'flex', gap: 4 }}>
-              <button className="btn btn-sm" style={{ background: trendMode === 'week'  ? 'var(--bg5)' : undefined }} onClick={() => setTrendMode('week')}>Weekly</button>
-              <button className="btn btn-sm" style={{ background: trendMode === 'month' ? 'var(--bg5)' : undefined }} onClick={() => setTrendMode('month')}>Monthly</button>
-            </div>
+          <div className="card-title">Issue rate by week</div>
+          <div className="chart-legend">
+            <span><i style={{ background: 'var(--accent)' }} />Issue rate</span>
+            <span><i style={{ background: 'var(--accent-soft)', border: '1px solid var(--line)' }} />Cases reviewed</span>
+            <span><i style={{ background: 'none', borderTop: '2px dashed var(--bad)', height: 0, borderRadius: 0 }} />Target {TARGET}%</span>
           </div>
-          {trend.labels.length === 0
-            ? <div style={{ color: 'var(--text4)', fontSize: 13, padding: '1rem 0' }}>No data to display.</div>
-            : <TrendChart labels={trend.labels} datasets={trend.datasets} />}
+          {weekly.labels.length ? (
+            <Chart
+              height={250}
+              label="Issue rate and cases reviewed by week"
+              deps={[weekly]}
+              build={p => ({
+                type: 'bar',
+                data: {
+                  labels: weekly.short,
+                  datasets: [
+                    { type: 'line', label: 'Issue rate', data: weekly.rates, yAxisID: 'y', borderColor: p.accent, backgroundColor: p.accent, borderWidth: 2.5, pointRadius: 3, pointHoverRadius: 5, tension: 0.25, order: 0 },
+                    { type: 'line', label: 'Target', data: weekly.rates.map(() => TARGET), yAxisID: 'y', borderColor: p.bad, borderDash: [5, 4], borderWidth: 1.5, pointRadius: 0, order: 1 },
+                    { type: 'bar', label: 'Cases reviewed', data: weekly.totals, yAxisID: 'y1', backgroundColor: p.soft, borderRadius: 4, maxBarThickness: 34, order: 2 },
+                  ],
+                },
+                options: {
+                  interaction: { mode: 'index', intersect: false },
+                  plugins: { tooltip: { callbacks: {
+                    title: items => weekly.labels[items[0].dataIndex],
+                    label: c => c.dataset.label === 'Cases reviewed' ? ` ${c.raw} cases reviewed` : ` ${c.dataset.label}: ${c.raw}%`,
+                  } } },
+                  scales: {
+                    x: AXIS,
+                    y: yAxis({ suggestedMax: 40, ticks: { callback: v => v + '%', padding: 8 } }),
+                    y1: { position: 'right', beginAtZero: true, grid: { display: false }, border: { display: false }, ticks: { padding: 8, precision: 0 } },
+                  },
+                },
+              })}
+            />
+          ) : <div className="empty">No reviews match these filters.</div>}
         </div>
-        <div className="card">
-          <div className="card-title">Combined status distribution</div>
-          <PieChart labels={pieStatus.labels} data={pieStatus.data} colors={pieStatus.colors} />
-        </div>
-      </div>
 
-      {/* ── Three pie charts ── */}
-      <div className="grid3" style={{ marginBottom: '1rem' }}>
         <div className="card">
-          <div className="card-title">Accuracy issue types</div>
-          {pieAccTypes.data.every(v => v === 0)
-            ? <div style={{ color: 'var(--text4)', fontSize: 13 }}>No accuracy issues found.</div>
-            : <PieChart labels={pieAccTypes.labels} data={pieAccTypes.data} colors={pieAccTypes.colors} />}
-        </div>
-        <div className="card">
-          <div className="card-title">Quality issue types</div>
-          {pieQualTypes.data.every(v => v === 0)
-            ? <div style={{ color: 'var(--text4)', fontSize: 13 }}>No quality issues found.</div>
-            : <PieChart labels={pieQualTypes.labels} data={pieQualTypes.data} colors={pieQualTypes.colors} />}
-        </div>
-        <div className="card">
-          <div className="card-title">Impact distribution (all)</div>
-          {pieImpact.data.every(v => v === 0)
-            ? <div style={{ color: 'var(--text4)', fontSize: 13 }}>No impact data.</div>
-            : <PieChart labels={pieImpact.labels} data={pieImpact.data} colors={pieImpact.colors} />}
-        </div>
-      </div>
-
-      {/* ── Bar charts ── */}
-      <div className="grid2" style={{ marginBottom: '1rem' }}>
-        <div className="card">
-          <div className="card-title">Issue rate by analyst (top 10)</div>
-          {barAnalyst.labels.length === 0
-            ? <div style={{ color: 'var(--text4)', fontSize: 13 }}>No data.</div>
-            : <BarChart labels={barAnalyst.labels} rates={barAnalyst.rates} totals={barAnalyst.totals} />}
-        </div>
-        <div className="card">
-          <div className="card-title">Issue rate by client (top 10)</div>
-          {barClient.labels.length === 0
-            ? <div style={{ color: 'var(--text4)', fontSize: 13 }}>No data.</div>
-            : <BarChart labels={barClient.labels} rates={barClient.rates} totals={barClient.totals} />}
-        </div>
-      </div>
-
-      {/* ── All submissions table ── */}
-      <div className="card">
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '.75rem', flexWrap: 'wrap', gap: '.5rem' }}>
-          <div className="card-title" style={{ margin: 0 }}>All submissions</div>
-          <span style={{ fontSize: 11, color: 'var(--text5)' }}>Click headers to sort</span>
-        </div>
-        <DataTable
-          key={mode}
-          columns={columns}
-          rows={filtered}
-          defaultSort={{ col: 'createdAt', dir: 'desc' }}
-          pageSize={50}
-          selectable
-          canSelect={r => canEditDeal(r)}
-          onDelete={handleDelete}
-          emptyText={searchId ? 'No deals match that ID.' : 'No submissions yet.'}
-        />
-      </div>
-
-      {challengeDeal && (
-        <Modal open onClose={() => setChallengeDeal(null)} title={`Challenge deal ${challengeDeal.dealId || ''}`}
-          footer={
-            <>
-              <button className="btn btn-primary" onClick={submitChallenge} disabled={challengeSaving}
-                style={{ background: '#d97706', borderColor: '#d97706' }}>
-                {challengeSaving ? 'Submitting...' : 'Submit challenge'}
-              </button>
-              <button className="btn" onClick={() => setChallengeDeal(null)}>Cancel</button>
-            </>
-          }>
-          <div style={{ fontSize: 13, color: 'var(--text3)', marginBottom: '1rem', padding: '.75rem', background: 'var(--bg2)', borderRadius: 8 }}>
-            <div><strong>Deal:</strong> {challengeDeal.dealId || '—'}</div>
-            <div style={{ marginTop: 4 }}><strong>Analyst:</strong> {challengeDeal.analyst || '—'}</div>
-            <div style={{ marginTop: 4 }}><strong>Client:</strong> {challengeDeal.client || '—'}</div>
-          </div>
-          <div style={{ fontSize: 12, color: '#92400e', background: '#fef3c7', padding: '.5rem .75rem', borderRadius: 6, marginBottom: '.75rem' }}>
-            Describe clearly why you believe this deal review should be reconsidered. An approver will review your request.
-          </div>
-          <label>Reason for challenge *</label>
-          <textarea
-            value={challengeReason}
-            onChange={e => setChallengeReason(e.target.value)}
-            placeholder="Explain why this deal result should be challenged..."
-            rows={4}
-          />
-        </Modal>
-      )}
-
-      {descDeal && (
-        <Modal
-          open
-          onClose={() => setDescDeal(null)}
-          title={`${descDeal.section === 'accuracy' ? 'Accuracy' : 'Quality'} Review — ${descDeal.deal.dealId || ''}`}
-          wide
-          footer={<button className="btn" onClick={() => setDescDeal(null)}>Close</button>}
-        >
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '.5rem .75rem', marginBottom: '1.25rem', fontSize: 13 }}>
-            {[
-              ['Client',       descDeal.deal.client      || '—'],
-              ['Analyst',      descDeal.deal.analyst     || '—'],
-              ['Date',         fmtD(descDeal.deal.date)],
-              ['Submitted by', descDeal.deal.submittedBy || '—'],
-            ].map(([lbl, val]) => (
-              <div key={lbl}>
-                <div style={{ fontSize: 12, color: 'var(--text4)' }}>{lbl}</div>
-                <div style={{ fontWeight: 600, marginTop: 2, color: 'var(--text1)' }}>{val}</div>
-              </div>
-            ))}
-            <div>
-              <div style={{ fontSize: 12, color: 'var(--text4)' }}>Status</div>
-              <div style={{ marginTop: 2 }}>
-                <StatusBadge value={descDeal.section === 'accuracy' ? descDeal.deal.accStatus : descDeal.deal.qualStatus} />
-              </div>
-            </div>
-            <div>
-              <div style={{ fontSize: 12, color: 'var(--text4)' }}>Impact</div>
-              <div style={{ marginTop: 2 }}>
-                {(descDeal.section === 'accuracy' ? descDeal.deal.accImpact : descDeal.deal.qualImpact)
-                  ? <ImpactBadge value={descDeal.section === 'accuracy' ? descDeal.deal.accImpact : descDeal.deal.qualImpact} />
-                  : '—'}
-              </div>
-            </div>
-            <div>
-              <div style={{ fontSize: 12, color: 'var(--text4)' }}>Issue type</div>
-              <div style={{ marginTop: 2 }}>
-                {(descDeal.section === 'accuracy' ? descDeal.deal.accIssueType : descDeal.deal.qualIssueType)
-                  ? <IssueTypeBadge value={descDeal.section === 'accuracy' ? descDeal.deal.accIssueType : descDeal.deal.qualIssueType} />
-                  : '—'}
-              </div>
-            </div>
-            {descDeal.deal.dealUrl && (
-              <div>
-                <div style={{ fontSize: 12, color: 'var(--text4)' }}>Deal link</div>
-                <div style={{ marginTop: 2 }}>
-                  <a href={descDeal.deal.dealUrl} target="_blank" rel="noreferrer" style={{ color: '#1a56db', fontSize: 13 }}>Open deal ↗</a>
+          <div className="card-title">Issues by type</div>
+          {byType.length ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              {byType.map(([name, n]) => (
+                <div key={name}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5, marginBottom: 5 }}>
+                    <span>{name}</span>
+                    <span className="num" style={{ color: 'var(--muted)' }}>{n} <span style={{ color: 'var(--text5)' }}>({pct(n, cur.issues)}%)</span></span>
+                  </div>
+                  <div className="pbar" style={{ height: 8, marginTop: 0 }}>
+                    <div className="pfill" style={{ width: `${pct(n, byType[0][1])}%`, background: 'var(--accent)' }} />
+                  </div>
                 </div>
+              ))}
+            </div>
+          ) : <div className="empty">No issues in this period.</div>}
+        </div>
+      </div>
+
+      {/* ── Analysts + clients ── */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1.7fr) minmax(0,1fr)', gap: 16 }} className="ov-row">
+        <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
+          <div style={{ padding: '18px 20px 6px' }}>
+            <div className="card-title" style={{ marginBottom: 4 }}>Analysts</div>
+            <div style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 10 }}>Sorted by issue rate. The marker on each bar is the {TARGET}% target.</div>
+          </div>
+          <div className="table-wrap">
+            <table>
+              <thead><tr>
+                <th>Analyst</th><th className="num">Reviewed</th><th className="num">Issues</th>
+                <th style={{ width: '32%' }}>Issue rate</th><th className="num">High impact</th><th className="num">Avg handling</th>
+              </tr></thead>
+              <tbody>
+                {analysts.map(a => (
+                  <tr key={a.name} style={{ cursor: 'pointer' }} onClick={() => { setAnalyst(a.name); setPage(1); }} title={`Filter by ${a.name}`}>
+                    <td style={{ fontWeight: 500 }}>{a.name}</td>
+                    <td className="num">{a.total}</td>
+                    <td className="num">{a.issues}</td>
+                    <td>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                        <div style={{ position: 'relative', flex: 1, height: 8, background: 'var(--bg5)', borderRadius: 999 }}>
+                          <div style={{ width: `${Math.min(a.rate * 2, 100)}%`, height: '100%', borderRadius: 999, background: rateTone(a.rate) }} />
+                          <div style={{ position: 'absolute', left: `${TARGET * 2}%`, top: -3, bottom: -3, width: 2, background: 'var(--ink)', opacity: .35 }} />
+                        </div>
+                        <span className="num" style={{ width: 38, fontWeight: 600, color: rateTone(a.rate) }}>{a.rate}%</span>
+                      </div>
+                    </td>
+                    <td className="num">{a.high}</td>
+                    <td className="num">{fmtMins(a.avgMins)}</td>
+                  </tr>
+                ))}
+                {!analysts.length && <tr><td colSpan={6} className="empty">No reviews match these filters.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div className="card">
+          <div className="card-title">Clients with the most issues</div>
+          {clients.map(c => (
+            <div key={c.name} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 0', borderBottom: '1px solid var(--line-2)' }}>
+              <span style={{ flex: 1, fontSize: 14 }}>{c.name}</span>
+              <span className="num" style={{ fontSize: 13, color: 'var(--muted)' }}>{c.issues} of {c.total}</span>
+              <span className="num" style={{ width: 44, textAlign: 'right', fontWeight: 600, color: rateTone(c.rate) }}>{c.rate}%</span>
+            </div>
+          ))}
+          {!clients.length && <div className="empty">No reviews match these filters.</div>}
+        </div>
+      </div>
+
+      {/* ── Case list ── */}
+      <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '16px 20px', flexWrap: 'wrap' }}>
+          <div className="card-title" style={{ margin: 0, flex: 1 }}>Reviewed cases <span style={{ color: 'var(--text5)', fontWeight: 400 }}>{cases.length}</span></div>
+          <div className="search-bar" style={{ width: 260 }}>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+            <input aria-label="Search cases" placeholder="Search reference, analyst or client" value={q} onChange={e => { setQ(e.target.value); setPage(1); }} />
+          </div>
+          <div className="seg" role="group" aria-label="Result">
+            {[['', 'All'], ['issue', 'With issues'], ['high', 'High impact'], ['clean', 'No issues']].map(([v, l]) => (
+              <button key={v} className={result === v ? 'active' : ''} aria-pressed={result === v} onClick={() => { setResult(v); setPage(1); }}>{l}</button>
+            ))}
+          </div>
+        </div>
+        <div className="table-wrap">
+          <table>
+            <thead><tr>
+              <th>Case</th><th>Work date</th><th>Analyst</th><th>Client</th><th>Review type</th><th>Result</th><th>Impact</th><th>Reviewer</th><th aria-label="Actions" />
+            </tr></thead>
+            <tbody>
+              {shown.map(d => (
+                <tr key={d.id}>
+                  <td><button className="deal-link" style={{ background: 'none', border: 'none', cursor: 'pointer', font: 'inherit', fontWeight: 500 }} onClick={() => setView(d)}>{d.dealId}</button></td>
+                  <td className="num" style={{ textAlign: 'left', color: 'var(--muted)' }}>{shortDate(d.date)}</td>
+                  <td>{d.analyst}</td>
+                  <td style={{ color: 'var(--muted)' }}>{d.client}</td>
+                  <td style={{ color: 'var(--muted)' }}>{d.submissionType}</td>
+                  <td><Result d={d} />{disputed.has(d.id) && <span className="badge b-purple" style={{ marginLeft: 6 }}>Disputed</span>}</td>
+                  <td><Impact v={d.accImpact} /></td>
+                  <td style={{ color: 'var(--muted)' }}>{d.submittedBy}</td>
+                  <td style={{ textAlign: 'right' }}><button className="btn btn-sm" onClick={() => setView(d)}>Details</button></td>
+                </tr>
+              ))}
+              {!shown.length && <tr><td colSpan={9} className="empty">No cases match. Try another filter or clear the search.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+        {pages > 1 && (
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 20px', borderTop: '1px solid var(--line-2)', fontSize: 13, color: 'var(--muted)' }}>
+            <span>Showing {(curPage - 1) * PAGE + 1} to {Math.min(curPage * PAGE, cases.length)} of {cases.length}</span>
+            <span style={{ display: 'flex', gap: 6 }}>
+              <button className="btn btn-sm" disabled={curPage === 1} onClick={() => setPage(curPage - 1)}>Previous</button>
+              <button className="btn btn-sm" disabled={curPage === pages} onClick={() => setPage(curPage + 1)}>Next</button>
+            </span>
+          </div>
+        )}
+      </div>
+
+      {/* ── Case details ── */}
+      <Modal open={!!view} onClose={() => setView(null)} title={view ? `Case ${view.dealId}` : ''} wide
+        footer={view && <>
+          {canChallenge() && view.accStatus === 'Issue Found' && !disputed.has(view.id) &&
+            <button className="btn" onClick={() => { setDispute(view); setReason(''); }}>Dispute this review</button>}
+          {canEditDeal(view) && <button className="btn btn-danger" onClick={() => setConfirmDel(view)}>Delete</button>}
+          {canEditDeal(view) && <button className="btn btn-primary" onClick={() => { const d = view; setView(null); openEdit(d); }}>Edit review</button>}
+          {!canEditDeal(view) && <button className="btn" onClick={() => setView(null)}>Close</button>}
+        </>}>
+        {view && (
+          <div>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 16, flexWrap: 'wrap' }}>
+              <Result d={view} /><Impact v={view.accImpact} />
+              {disputed.has(view.id) && <span className="badge b-purple">Disputed</span>}
+            </div>
+            <dl style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: '14px 20px', fontSize: 14 }}>
+              {[
+                ['Analyst', view.analyst], ['Client', view.client], ['Team leader', view.tl],
+                ['Work date', fmtD(view.date)], ['Review type', view.submissionType], ['Reviewed by', view.submittedBy],
+                ['Handling time', fmtMins(view.handleMins)], ['Turnaround', view.cycleHrs ? `${view.cycleHrs} h` : '—'],
+                ['Reviewed on', new Date(view.createdAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })],
+              ].map(([k, v]) => (
+                <div key={k}><dt style={{ fontSize: 12.5, color: 'var(--muted)', marginBottom: 2 }}>{k}</dt><dd style={{ fontWeight: 500 }}>{v || '—'}</dd></div>
+              ))}
+            </dl>
+            <div style={{ fontSize: 12.5, color: 'var(--text4)', marginTop: 10 }}>Handling time and turnaround are imported from the case management system.</div>
+            {view.accStatus === 'Issue Found' && (
+              <div style={{ marginTop: 18, padding: 14, background: 'var(--bg3)', borderRadius: 8, borderLeft: '3px solid var(--bad)' }}>
+                <div style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 4 }}>Reviewer notes</div>
+                <div style={{ fontSize: 14.5, lineHeight: 1.55 }}>{view.accDesc || 'No notes added.'}</div>
               </div>
             )}
+            {view.editedBy && <div style={{ fontSize: 12.5, color: 'var(--text4)', marginTop: 12 }}>Edited by {view.editedBy}</div>}
           </div>
-          <div style={{ fontSize: 12, fontWeight: 600, color: '#888', textTransform: 'uppercase', letterSpacing: '.3px', marginBottom: '.5rem' }}>Description</div>
-          <div style={{ fontSize: 14, lineHeight: 1.7, whiteSpace: 'pre-wrap', background: 'var(--metric-bg)', color: 'var(--text1)', borderRadius: 8, padding: '1rem', minHeight: 60, border: '1px solid var(--border3)' }}>
-            {(descDeal.section === 'accuracy' ? descDeal.deal.accDesc : descDeal.deal.qualDesc) || 'No description provided.'}
-          </div>
-        </Modal>
-      )}
+        )}
+      </Modal>
+
+      <Modal open={!!confirmDel} onClose={() => setConfirmDel(null)} title="Delete this review?"
+        footer={<><button className="btn" onClick={() => setConfirmDel(null)}>Cancel</button><button className="btn btn-danger" onClick={doDelete}>Delete review</button></>}>
+        <p style={{ fontSize: 14, lineHeight: 1.6, color: 'var(--text2)' }}>
+          The review of case <strong>{confirmDel?.dealId}</strong> will be removed from every dashboard, KPI and report.
+        </p>
+      </Modal>
+
+      <Modal open={!!dispute} onClose={() => setDispute(null)} title={`Dispute the review of ${dispute?.dealId || ''}`}
+        footer={<><button className="btn" onClick={() => setDispute(null)}>Cancel</button><button className="btn btn-primary" onClick={sendDispute}>Send dispute</button></>}>
+        <p style={{ fontSize: 14, lineHeight: 1.6, color: 'var(--text2)', marginBottom: 10 }}>
+          Tell the QA team why this review should change. An admin will approve or reject it in Activity &amp; approvals.
+        </p>
+        <label htmlFor="dispute-reason">Reason</label>
+        <textarea id="dispute-reason" value={reason} onChange={e => setReason(e.target.value)} placeholder="For example: the client updated its guideline this week." />
+      </Modal>
+
+      <style>{`@media (max-width: 1000px){ .ov-row{ grid-template-columns: 1fr !important; } }`}</style>
     </div>
   );
 }

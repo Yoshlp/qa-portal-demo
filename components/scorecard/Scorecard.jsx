@@ -1,16 +1,15 @@
 'use client';
 import { useState, useMemo } from 'react';
 import { useData } from '../../hooks/useData';
-import { useAuth } from '../../hooks/useAuth';
 import { fmtD, filterDeals, ini } from '../../lib/constants';
 import SearchableDropdown from '../ui/SearchableDropdown';
 
-const IMP_COLORS = { High: '#c0392b', Medium: '#e65100', Low: '#2e7d32' };
+const IMP_COLORS = { High: 'var(--bad)', Medium: 'var(--warn)', Low: 'var(--ok)' };
 
 function rateColorFn(rate, target) {
-  if (rate > target)                      return '#c0392b';
-  if (rate > Math.floor(target * 0.75))   return '#e65100';
-  return '#2e7d32';
+  if (rate > target)                      return 'var(--bad)';
+  if (rate > Math.floor(target * 0.75))   return 'var(--warn)';
+  return 'var(--ok)';
 }
 
 const FG = { display: 'flex', flexDirection: 'column', gap: 2 };
@@ -20,7 +19,8 @@ function PillBtn({ active, onClick, children }) {
     <button
       onClick={onClick}
       className="btn btn-sm"
-      style={{ background: active ? 'var(--bg5)' : undefined, fontWeight: active ? 600 : 400 }}
+      style={active ? { background: 'var(--accent-soft)', borderColor: 'var(--accent)', color: 'var(--accent-ink)' } : undefined}
+      aria-pressed={active}
     >
       {children}
     </button>
@@ -29,9 +29,7 @@ function PillBtn({ active, onClick, children }) {
 
 export default function Scorecard() {
   const { S } = useData();
-  const { canSeeLoginQA } = useAuth();
-
-  const [dash,   setDash]   = useState('both');     // 'both' | 'accuracy' | 'quality'
+  const dash = 'accuracy';
   const [mode,   setMode]   = useState('analyst');  // 'analyst' | 'client'
   const [filter, setFilter] = useState('');         // single name or ''
   const [from,   setFrom]   = useState('');
@@ -46,10 +44,8 @@ export default function Scorecard() {
   }
 
   const deals = useMemo(() => {
-    const d = filterDeals(S.deals, { from, to });
-    if (dash === 'loginqa') return d.filter(x => (x.submissionType || 'QA Review') === 'Login QA');
-    return d.filter(x => (x.submissionType || 'QA Review') !== 'Login QA');
-  }, [S.deals, from, to, dash]);
+    return filterDeals(S.deals, { from, to });
+  }, [S.deals, from, to]);
 
   function isIssue(d) {
     if (dash === 'accuracy' || dash === 'loginqa') return d.accStatus === 'Issue Found';
@@ -119,7 +115,7 @@ export default function Scorecard() {
 
   const top3 = ranked.slice(0, 3);
   const dateLabel = (from || to)
-    ? <span style={{ fontSize: 12, color: '#1a56db', fontWeight: 400, marginLeft: 6 }}>
+    ? <span style={{ fontSize: 12, color: 'var(--accent)', fontWeight: 400, marginLeft: 6 }}>
         {from ? fmtD(from) : 'start'}–{to ? fmtD(to) : 'now'}
       </span>
     : null;
@@ -130,14 +126,6 @@ export default function Scorecard() {
       <div className="sh" style={{ flexWrap: 'wrap', gap: '.75rem', marginBottom: '1rem' }}>
         <div className="stitle">Scorecard</div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
-
-          {/* Dash toggle */}
-          <div style={{ display: 'flex', gap: 4 }}>
-            <PillBtn active={dash === 'both'}     onClick={() => setDash('both')}>Both</PillBtn>
-            <PillBtn active={dash === 'accuracy'} onClick={() => setDash('accuracy')}>Accuracy</PillBtn>
-            <PillBtn active={dash === 'quality'}  onClick={() => setDash('quality')}>Quality</PillBtn>
-            {canSeeLoginQA() && <PillBtn active={dash === 'loginqa'} onClick={() => setDash('loginqa')}>Login QA</PillBtn>}
-          </div>
 
           {/* Mode toggle */}
           <div style={{ display: 'flex', gap: 4 }}>
@@ -200,7 +188,7 @@ export default function Scorecard() {
       {/* ── Search ── */}
       <div style={{ marginBottom: '1rem' }}>
         <div className="search-bar" style={{ maxWidth: 320 }}>
-          <span>🔍</span>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
           <input type="text" value={search} onChange={e => setSearch(e.target.value)}
             placeholder={`Search ${mode}, client or team leader...`} />
         </div>
@@ -235,7 +223,7 @@ export default function Scorecard() {
                   return (
                     <div key={t.name} style={{ background: 'var(--metric-bg)', borderRadius: 8, padding: '.75rem' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: '.5rem' }}>
-                        <div className="av" style={{ background: '#e8f5e9', color: '#2e7d32' }}>{ini(t.name)}</div>
+                        <div className="av" style={{ background: 'var(--ok-soft)', color: 'var(--ok)' }}>{ini(t.name)}</div>
                         <div style={{ fontWeight: 500, fontSize: 13, color: 'var(--text1)' }}>{t.name}</div>
                       </div>
                       <div style={{ display: 'flex', gap: '1rem', fontSize: 12 }}>
@@ -265,8 +253,8 @@ export default function Scorecard() {
                 style={{ borderColor: above ? 'rgba(192,57,43,.4)' : 'var(--border)' }}>
 
                 {above && (
-                  <div style={{ fontSize: 11, fontWeight: 600, color: '#c0392b', marginBottom: '.5rem' }}>
-                    ⚠ Above {target}% target
+                  <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--bad)', marginBottom: '.5rem' }}>
+                    Above the {target}% target
                   </div>
                 )}
 
@@ -290,7 +278,7 @@ export default function Scorecard() {
                   </div>
                 </div>
 
-                <div style={{ fontSize: 11, color: 'var(--text4)', marginBottom: 4, textTransform: 'uppercase', letterSpacing: '.3px' }}>
+                <div style={{ fontSize: 11, color: 'var(--text4)', marginBottom: 4, letterSpacing: '.3px' }}>
                   Impact breakdown
                 </div>
                 {['High', 'Medium', 'Low'].map(lvl => {

@@ -85,7 +85,7 @@ function ClientsTab() {
     const dealCount = S.deals.filter(d => d.client === c.name).length;
     let msg = `Remove client "${c.name}"?`;
     if (dealCount > 0)
-      msg += `\n\nWARNING: This will also permanently delete ${dealCount} deal${dealCount !== 1 ? 's' : ''} associated with this client. This cannot be undone.`;
+      msg += `\n\nWARNING: This will also permanently delete ${dealCount} review${dealCount !== 1 ? 's' : ''} associated with this client. This cannot be undone.`;
     if (!confirm(msg)) return;
 
     const deleteOps = S.deals
@@ -93,7 +93,7 @@ function ClientsTab() {
       .map(d => api({ action: 'deleteDeal', id: d.id }));
     await Promise.all(deleteOps);
     await api({ action: 'deleteClient', id: c.id });
-    toast(`Client and ${dealCount} deal${dealCount !== 1 ? 's' : ''} removed.`, 'ok');
+    toast(`Client and ${dealCount} review${dealCount !== 1 ? 's' : ''} removed.`, 'ok');
     loadAll(false);
   }
 
@@ -103,7 +103,7 @@ function ClientsTab() {
       sum + S.deals.filter(d => d.client === c.name).length, 0);
     let msg = `Remove ${toDelete.length} client${toDelete.length !== 1 ? 's' : ''}?`;
     if (totalDeals > 0)
-      msg += `\n\nWARNING: This will also permanently delete ${totalDeals} deal${totalDeals !== 1 ? 's' : ''} associated with these clients. This cannot be undone.`;
+      msg += `\n\nWARNING: This will also permanently delete ${totalDeals} review${totalDeals !== 1 ? 's' : ''} associated with these clients. This cannot be undone.`;
     if (!confirm(msg)) return;
 
     setDeleting(true);
@@ -116,7 +116,7 @@ function ClientsTab() {
     }
     setDeleting(false);
     setSelected(new Set());
-    toast(`${toDelete.length} client${toDelete.length !== 1 ? 's' : ''} and ${totalDeals} deal${totalDeals !== 1 ? 's' : ''} removed.`, 'ok');
+    toast(`${toDelete.length} client${toDelete.length !== 1 ? 's' : ''} and ${totalDeals} review${totalDeals !== 1 ? 's' : ''} removed.`, 'ok');
     loadAll(false);
   }
 
@@ -124,10 +124,10 @@ function ClientsTab() {
     <>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '.75rem', gap: '.75rem', flexWrap: 'wrap' }}>
         <div className="search-bar" style={{ flex: 1, minWidth: 180, maxWidth: 320 }}>
-          <span>🔍</span>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
           <input type="text" placeholder="Search clients or leaders..." value={search} onChange={e => setSearch(e.target.value)} />
         </div>
-        <button className="btn btn-sm btn-primary" onClick={openAdd}>+ Add client</button>
+        <button className="btn btn-sm btn-primary" onClick={openAdd}>Add client</button>
       </div>
 
       {selected.size > 0 && (
@@ -150,7 +150,7 @@ function ClientsTab() {
                 <th style={{ width: 36 }}>
                   <input type="checkbox" checked={allSelected} onChange={toggleAll} />
                 </th>
-                <th>Client</th><th>Team leader</th><th>Deals</th><th>Actions</th>
+                <th>Client</th><th>Team leader</th><th>Reviews</th><th>Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -170,7 +170,7 @@ function ClientsTab() {
                     </td>
                     <td>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <div className="av" style={{ background: '#e8f5e9', color: '#2e7d32' }}>{ini(c.tl)}</div>
+                        <div className="av" style={{ background: 'var(--ok-soft)', color: 'var(--ok)' }}>{ini(c.tl)}</div>
                         {c.tl || '—'}
                       </div>
                     </td>
@@ -278,7 +278,7 @@ function TeamLeadersTab() {
       // Same person is often listed as both TL and Analyst — keep the two in sync
       const linkedAnalyst = S.analysts.find(a => a.name === oldName);
       if (linkedAnalyst) {
-        await api({ action: 'updateAnalyst', data: JSON.stringify({ id: linkedAnalyst.id, name: newName, isLoginTeam: linkedAnalyst.isLoginTeam || false }) });
+        await api({ action: 'updateAnalyst', data: JSON.stringify({ id: linkedAnalyst.id, name: newName }) });
         await renameInDeals('analyst', oldName, { analyst: newName });
       }
     }
@@ -321,10 +321,10 @@ function TeamLeadersTab() {
     <>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '.75rem', gap: '.75rem', flexWrap: 'wrap' }}>
         <div className="search-bar" style={{ flex: 1, minWidth: 180, maxWidth: 320 }}>
-          <span>🔍</span>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
           <input type="text" placeholder="Search team leaders..." value={search} onChange={e => setSearch(e.target.value)} />
         </div>
-        <button className="btn btn-sm btn-primary" onClick={openAdd}>+ Add team leader</button>
+        <button className="btn btn-sm btn-primary" onClick={openAdd}>Add team leader</button>
       </div>
 
       {selected.size > 0 && (
@@ -362,7 +362,7 @@ function TeamLeadersTab() {
                     </td>
                     <td>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <div className="av" style={{ background: '#e8f5e9', color: '#2e7d32' }}>{ini(t.name)}</div>
+                        <div className="av" style={{ background: 'var(--ok-soft)', color: 'var(--ok)' }}>{ini(t.name)}</div>
                         {t.name}
                       </div>
                     </td>
@@ -410,7 +410,6 @@ function AnalystsTab() {
   const [modal, setModal]       = useState(false);
   const [editing, setEditing]   = useState(null);
   const [name, setName]               = useState('');
-  const [isLoginTeam, setIsLoginTeam] = useState(false);
   const [saving, setSaving]           = useState(false);
   const [selected, setSelected]       = useState(new Set());
   const [deleting, setDeleting]       = useState(false);
@@ -438,8 +437,8 @@ function AnalystsTab() {
     });
   }
 
-  function openAdd() { setEditing(null); setName(''); setIsLoginTeam(false); setModal(true); }
-  function openEdit(a) { setEditing(a); setName(a.name || ''); setIsLoginTeam(a.isLoginTeam || false); setModal(true); }
+  function openAdd() { setEditing(null); setName(''); setModal(true); }
+  function openEdit(a) { setEditing(a); setName(a.name || ''); setModal(true); }
 
   async function save() {
     if (!name.trim()) { toast('Please enter a name.', 'err'); return; }
@@ -450,7 +449,7 @@ function AnalystsTab() {
 
     await api({
       action: isNew ? 'saveAnalyst' : 'updateAnalyst',
-      data: JSON.stringify(isNew ? { name: newName, isLoginTeam } : { id: editing.id, name: newName, isLoginTeam }),
+      data: JSON.stringify(isNew ? { name: newName } : { id: editing.id, name: newName }),
     });
 
     if (!isNew && oldName && oldName !== newName) {
@@ -480,7 +479,7 @@ function AnalystsTab() {
     const dealCount = S.deals.filter(d => d.analyst === a.name).length;
     let msg = `Remove analyst "${a.name}"?`;
     if (dealCount > 0)
-      msg += `\n\nWARNING: This will also permanently delete ${dealCount} deal${dealCount !== 1 ? 's' : ''} associated with this analyst. This cannot be undone.`;
+      msg += `\n\nWARNING: This will also permanently delete ${dealCount} review${dealCount !== 1 ? 's' : ''} associated with this analyst. This cannot be undone.`;
     if (!confirm(msg)) return;
 
     const deleteOps = S.deals
@@ -488,7 +487,7 @@ function AnalystsTab() {
       .map(d => api({ action: 'deleteDeal', id: d.id }));
     await Promise.all(deleteOps);
     await api({ action: 'deleteAnalyst', id: a.id });
-    toast(`Analyst and ${dealCount} deal${dealCount !== 1 ? 's' : ''} removed.`, 'ok');
+    toast(`Analyst and ${dealCount} review${dealCount !== 1 ? 's' : ''} removed.`, 'ok');
     loadAll(false);
   }
 
@@ -498,7 +497,7 @@ function AnalystsTab() {
       sum + S.deals.filter(d => d.analyst === a.name).length, 0);
     let msg = `Remove ${toDelete.length} analyst${toDelete.length !== 1 ? 's' : ''}?`;
     if (totalDeals > 0)
-      msg += `\n\nWARNING: This will also permanently delete ${totalDeals} deal${totalDeals !== 1 ? 's' : ''} associated with these analysts. This cannot be undone.`;
+      msg += `\n\nWARNING: This will also permanently delete ${totalDeals} review${totalDeals !== 1 ? 's' : ''} associated with these analysts. This cannot be undone.`;
     if (!confirm(msg)) return;
 
     setDeleting(true);
@@ -511,7 +510,7 @@ function AnalystsTab() {
     }
     setDeleting(false);
     setSelected(new Set());
-    toast(`${toDelete.length} analyst${toDelete.length !== 1 ? 's' : ''} and ${totalDeals} deal${totalDeals !== 1 ? 's' : ''} removed.`, 'ok');
+    toast(`${toDelete.length} analyst${toDelete.length !== 1 ? 's' : ''} and ${totalDeals} review${totalDeals !== 1 ? 's' : ''} removed.`, 'ok');
     loadAll(false);
   }
 
@@ -519,10 +518,10 @@ function AnalystsTab() {
     <>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '.75rem', gap: '.75rem', flexWrap: 'wrap' }}>
         <div className="search-bar" style={{ flex: 1, minWidth: 180, maxWidth: 320 }}>
-          <span>🔍</span>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
           <input type="text" placeholder="Search analysts..." value={search} onChange={e => setSearch(e.target.value)} />
         </div>
-        <button className="btn btn-sm btn-primary" onClick={openAdd}>+ Add analyst</button>
+        <button className="btn btn-sm btn-primary" onClick={openAdd}>Add analyst</button>
       </div>
 
       {selected.size > 0 && (
@@ -545,17 +544,17 @@ function AnalystsTab() {
                 <th style={{ width: 36 }}>
                   <input type="checkbox" checked={allSelected} onChange={toggleAll} />
                 </th>
-                <th>Name</th><th>Team</th><th>Reviews</th><th>Issues found</th><th>Issue rate</th><th>Actions</th>
+                <th>Name</th><th>Reviews</th><th>Issues found</th><th>Issue rate</th><th>Actions</th>
               </tr>
             </thead>
             <tbody>
               {filtered.length === 0 ? (
-                <tr><td colSpan={7} className="empty">No analysts match.</td></tr>
+                <tr><td colSpan={6} className="empty">No analysts match.</td></tr>
               ) : filtered.map(a => {
                 const aDeals   = S.deals.filter(d => d.analyst === a.name);
-                const aIssues  = aDeals.filter(d => d.accStatus === 'Issue Found' || d.qualStatus === 'Quality Issue').length;
+                const aIssues  = aDeals.filter(d => d.accStatus === 'Issue Found').length;
                 const rate     = aDeals.length ? Math.round(aIssues / aDeals.length * 100) : 0;
-                const barColor = rate < 20 ? '#2e7d32' : rate < 50 ? '#e65100' : '#c0392b';
+                const barColor = rate < 20 ? 'var(--ok)' : rate < 50 ? 'var(--warn)' : 'var(--bad)';
                 return (
                   <tr key={a.id}>
                     <td>
@@ -565,14 +564,6 @@ function AnalystsTab() {
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                         <div className="av">{ini(a.name)}</div>{a.name}
                       </div>
-                    </td>
-                    <td>
-                      {a.isLoginTeam && (
-                        <span style={{
-                          fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 10,
-                          background: 'rgba(0,137,123,0.1)', color: '#00897b', border: '1px solid rgba(0,137,123,0.25)',
-                        }}>Login team</span>
-                      )}
                     </td>
                     <td>{aDeals.length}</td>
                     <td>{aIssues}</td>
@@ -613,21 +604,6 @@ function AnalystsTab() {
       >
         <label>Name *</label>
         <input value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Jane Doe" />
-        <div style={{ marginTop: '1rem', display: 'flex', alignItems: 'center', gap: 10 }}>
-          <input
-            type="checkbox"
-            id="isLoginTeam"
-            checked={isLoginTeam}
-            onChange={e => setIsLoginTeam(e.target.checked)}
-            style={{ width: 16, height: 16, cursor: 'pointer', accentColor: '#00897b' }}
-          />
-          <label htmlFor="isLoginTeam" style={{ margin: 0, cursor: 'pointer', fontSize: 13, color: 'var(--text2)', userSelect: 'none' }}>
-            Login team analyst
-          </label>
-        </div>
-        <div style={{ marginTop: 6, fontSize: 12, color: 'var(--text4)', lineHeight: 1.5 }}>
-          Mark this if the analyst belongs to the Logins QA team. They will appear in the analyst dropdown when submitting a Login QA review.
-        </div>
       </Modal>
     </>
   );
