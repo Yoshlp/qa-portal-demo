@@ -101,7 +101,7 @@ export default function Sidebar({ activePage, onNavigate }) {
   return (
     <aside className="side" aria-label="Main navigation">
       <div className="side-brand">
-        <Logo size={32} />
+        <Logo size={34} variant="light" pulse={activePage} />
         <div>
           <div className="side-name">QA Portal</div>
           <div className="side-sub">Case review tracking</div>

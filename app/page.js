@@ -55,7 +55,7 @@ export default function LoginPage() {
     <div className="login-screen">
       <aside className="login-aside">
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <Logo size={32} />
+          <Logo size={34} variant="light" pulse={0} />
           <div className="side-name">QA Portal</div>
         </div>
         <div>

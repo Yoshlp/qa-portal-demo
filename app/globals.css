@@ -373,3 +373,15 @@ body.dark .b-purple{background:#2A2440;color:#BDB0E6}
 .page .sh:has(> .stitle:only-child){display:none}
 .mfoot .btn{order:0}.mfoot .btn-danger{order:1}.mfoot .btn-primary{order:2}
 .side-name{white-space:nowrap}
+
+/* Logo: the case stack opens and closes on page change and on hover */
+.lg-anim .lg-l1{animation:lg-lift .8s cubic-bezier(.34,1.3,.5,1)}
+.lg-anim .lg-l2{animation:lg-mid .8s cubic-bezier(.34,1.3,.5,1)}
+.lg-anim .lg-l3{animation:lg-low .8s cubic-bezier(.34,1.3,.5,1)}
+.lg-anim .lg-ck{transform-box:fill-box;transform-origin:30% 70%;animation:lg-ck .8s ease-out}
+@keyframes lg-lift{0%{transform:none}38%{transform:translateY(-5.4px)}100%{transform:none}}
+@keyframes lg-mid{0%{transform:none}38%{transform:translateY(-2.4px)}100%{transform:none}}
+@keyframes lg-low{0%{transform:none}38%{transform:translateY(1.1px)}100%{transform:none}}
+@keyframes lg-ck{0%,25%{stroke-dasharray:12;stroke-dashoffset:12}70%{stroke-dashoffset:0}100%{stroke-dasharray:12;stroke-dashoffset:0}}
+.logo-mark{cursor:default}
+@media (prefers-reduced-motion:reduce){.lg-anim *{animation:none!important}}

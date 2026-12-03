@@ -1,1 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#23705F"/><circle cx="15.2" cy="15.2" r="8.3" fill="none" stroke="#fff" stroke-width="3"/><path d="M14.6 20.3l3.6 3.6 7-7.6" fill="none" stroke="#23705F" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.6 20.3l3.6 3.6 7-7.6" fill="none" stroke="#E2BC72" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><defs>
+  <linearGradient id="x-tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#E3EBE7"/></linearGradient>
+  <linearGradient id="x-top" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3A9C84"/><stop offset="1" stop-color="#1D5C4F"/></linearGradient>
+  <linearGradient id="x-gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FBE3A6"/><stop offset=".5" stop-color="#DDB060"/><stop offset="1" stop-color="#A8772B"/></linearGradient>
+  <linearGradient id="x-gl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  <filter id="x-sh" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="1.2" stdDeviation=".9" flood-color="#03130E" flood-opacity=".45"/></filter>
+</defs>
+<rect width="32" height="32" rx="8" fill="url(#x-tile)"/>
+
+<rect x=".5" y=".5" width="31" height="31" rx="7.5" fill="none" stroke="#C9D6D1"/>
+<g class="lg-l3"><polygon points="6.00,21.20 16.00,26.20 16.00,27.80 6.00,22.80" fill="#97B8AC" /><polygon points="16.00,26.20 26.00,21.20 26.00,22.80 16.00,27.80" fill="#7FA597" /><polygon points="16.00,16.20 26.00,21.20 16.00,26.20 6.00,21.20" fill="#B9D3CA" /></g>
+<g class="lg-l2"><polygon points="6.00,17.60 16.00,22.60 16.00,24.20 6.00,19.20" fill="#5B9886" /><polygon points="16.00,22.60 26.00,17.60 26.00,19.20 16.00,24.20" fill="#4A8373" /><polygon points="16.00,12.60 26.00,17.60 16.00,22.60 6.00,17.60" fill="#7FB6A6" /></g>
+<g class="lg-l1"><g filter="url(#x-sh)"><polygon points="6.00,13.40 16.00,18.40 16.00,20.40 6.00,15.40" fill="#1A5246" /><polygon points="16.00,18.40 26.00,13.40 26.00,15.40 16.00,20.40" fill="#123F35" /><polygon points="16.00,8.40 26.00,13.40 16.00,18.40 6.00,13.40" fill="url(#x-top)" /></g>
+<path class="lg-ck" d="M12.6 13.3l2.4 1.4 4.6-3.3" fill="none" stroke="url(#x-gold)" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></g></svg>
