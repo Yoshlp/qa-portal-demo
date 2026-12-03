@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { useData } from '../../hooks/useData';
 import { ini } from '../../lib/constants';
+import Logo from '../ui/Logo';
 
 // Simple stroke icons (24px grid)
 const I = {
@@ -100,7 +101,7 @@ export default function Sidebar({ activePage, onNavigate }) {
   return (
     <aside className="side" aria-label="Main navigation">
       <div className="side-brand">
-        <div className="side-mark" aria-hidden="true">QA</div>
+        <Logo size={32} />
         <div>
           <div className="side-name">QA Portal</div>
           <div className="side-sub">Case review tracking</div>

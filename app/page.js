@@ -6,6 +6,7 @@ import { useData } from '../hooks/useData';
 import { logActivity } from '../lib/activity';
 import { ini } from '../lib/constants';
 import { DEMO_USERS, FEATURED_LOGINS, DEMO_PASSWORD } from '../lib/demoData';
+import Logo from '../components/ui/Logo';
 
 const FEATURED = FEATURED_LOGINS.map(u => DEMO_USERS.find(x => x.username === u)).filter(Boolean);
 const ROLE_LABEL = { admin: 'Admin', user: 'Reviewer', viewer: 'Team leader' };
@@ -54,7 +55,7 @@ export default function LoginPage() {
     <div className="login-screen">
       <aside className="login-aside">
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <div className="side-mark" aria-hidden="true">QA</div>
+          <Logo size={32} />
           <div className="side-name">QA Portal</div>
         </div>
         <div>
