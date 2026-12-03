@@ -233,10 +233,7 @@ export default function Overview({ openEdit }) {
         <div style={{ width: 180 }}><SearchableDropdown options={tlOpts} value={tl} onChange={v => { setTl(v); setPage(1); }} placeholder="All team leaders" allowBlank blankLabel="All team leaders" /></div>
         <div style={{ width: 180 }}><SearchableDropdown options={analystOpts} value={analyst} onChange={v => { setAnalyst(v); setPage(1); }} placeholder="All analysts" allowBlank blankLabel="All analysts" /></div>
         <div style={{ width: 190 }}><SearchableDropdown options={clientOpts} value={client} onChange={v => { setClient(v); setPage(1); }} placeholder="All clients" allowBlank blankLabel="All clients" /></div>
-        <select aria-label="Review type" value={type} onChange={e => { setType(e.target.value); setPage(1); }} style={{ width: 170 }}>
-          <option value="">All review types</option>
-          {SUBMISSION_TYPES.map(t => <option key={t.name} value={t.name}>{t.name}</option>)}
-        </select>
+        <div style={{ width: 180 }}><SearchableDropdown ariaLabel="Review type" options={SUBMISSION_TYPES.map(t => t.name)} value={type} onChange={v => { setType(v); setPage(1); }} placeholder="All review types" allowBlank blankLabel="All review types" /></div>
         {anyFilter && <button className="btn btn-ghost btn-sm" onClick={resetFilters}>Clear filters</button>}
       </div>
 

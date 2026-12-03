@@ -1,4 +1,5 @@
 'use client';
+import SearchableDropdown from '../ui/SearchableDropdown';
 import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { localDateStr } from '../../lib/constants';
@@ -79,9 +80,7 @@ export default function ToDo() {
           </div>
           <div>
             <label htmlFor="todo-prio">Priority</label>
-            <select id="todo-prio" value={priority} onChange={e => setPrio(e.target.value)}>
-              <option>High</option><option>Medium</option><option>Low</option>
-            </select>
+            <SearchableDropdown id="todo-prio" ariaLabel="Priority" options={['High', 'Medium', 'Low']} value={priority} onChange={setPrio} allowBlank={false} />
           </div>
           <button className="btn btn-primary" onClick={add} disabled={!text.trim()}>Add task</button>
         </div>

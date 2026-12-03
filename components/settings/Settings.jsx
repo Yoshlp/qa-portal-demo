@@ -1,4 +1,5 @@
 'use client';
+import SearchableDropdown from '../ui/SearchableDropdown';
 import { useState } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { useData } from '../../hooks/useData';
@@ -114,12 +115,7 @@ function IssueTypeList({ section }) {
         <label>Name *</label>
         <input value={name} onChange={e => setName(e.target.value)} placeholder="Issue type name" />
         <label>Suggested impact level</label>
-        <select value={suggestedImpact} onChange={e => setSuggested(e.target.value)}>
-          <option value="">No suggestion</option>
-          <option value="Low">Low</option>
-          <option value="Medium">Medium</option>
-          <option value="High">High</option>
-        </select>
+        <SearchableDropdown ariaLabel="Suggested impact" options={['Low', 'Medium', 'High']} value={suggestedImpact} onChange={setSuggested} placeholder="No suggestion" allowBlank blankLabel="No suggestion" clearable={false} />
         <label>Description / guidance</label>
         <textarea value={desc} onChange={e => setDesc(e.target.value)} placeholder="Explain when to use this type and what to look for…" rows={3} />
       </Modal>
@@ -289,11 +285,7 @@ function UsersList() {
         <label>{editing ? 'New password (leave blank to keep current)' : 'Password *'}</label>
         <input type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="Password" />
         <label>Role</label>
-        <select value={role} onChange={e => setRole(e.target.value)}>
-          <option value="user">User</option>
-          <option value="admin">Admin</option>
-          <option value="viewer">Viewer</option>
-        </select>
+        <SearchableDropdown ariaLabel="Role" options={[{ value: 'user', label: 'User' }, { value: 'admin', label: 'Admin' }, { value: 'viewer', label: 'Viewer' }]} value={role} onChange={setRole} allowBlank={false} />
         {role !== 'viewer' && (<>
         <label>Department</label>
         <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
