@@ -5,7 +5,7 @@ import { resetDemoData } from '../../lib/demoStore';
 import { toast } from '../ui/Toast';
 
 // Slim strip at the top of the content area that makes it clear this is a demo.
-export default function DemoBanner({ onOpenGuide, onSwitchUser }) {
+export default function DemoBanner({ onOpenGuide, onOpenUserGuide, onSwitchUser }) {
   const [confirm, setConfirm] = useState(false);
 
   function doReset() {
@@ -27,6 +27,7 @@ export default function DemoBanner({ onOpenGuide, onSwitchUser }) {
         <span className="demo-tag">Demo</span>
         <span className="demo-text">You are using sample data. Changes stay in your browser.</span>
         <span className="demo-actions">
+          <button className="btn btn-sm btn-ghost" onClick={onOpenUserGuide}>Guide</button>
           <button className="btn btn-sm btn-ghost" onClick={onOpenGuide}>Tour</button>
           <button className="btn btn-sm btn-ghost" onClick={onSwitchUser}>Switch user</button>
           <button className="btn btn-sm" onClick={() => setConfirm(true)}>Reset data</button>

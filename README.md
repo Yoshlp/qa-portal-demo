@@ -12,7 +12,7 @@ A quality review portal for case-processing teams. Analysts work cases; reviewer
 
 1. Open the [live demo](https://qa-portal-demo.vercel.app) or run it locally (see below).
 2. Click one of the demo accounts on the sign-in screen.
-3. Follow the welcome tour. Every page also has a short **How to try this page** guide.
+3. Follow the welcome tour. Every page also has a short **How to try this page** guide, and the **Guide** button at the top opens a full user guide: what every tool does and what to use it for, searchable and adapted to your role.
 
 | Account | Role | What to look at |
 |---|---|---|

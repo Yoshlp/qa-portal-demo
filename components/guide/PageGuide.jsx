@@ -6,7 +6,7 @@ import { useAuth } from '../../hooks/useAuth';
 const KEY = 'qa_guide_hidden_';
 
 // Collapsible "Try it" panel shown under each page title.
-export default function PageGuide({ pageId }) {
+export default function PageGuide({ pageId, onOpenFull }) {
   const { currentUser } = useAuth();
   const g = guideFor(pageId, currentUser);
   const [open, setOpen] = useState(true);
@@ -35,6 +35,7 @@ export default function PageGuide({ pageId }) {
           <ol className="guide-steps">
             {g.steps.map((s, i) => <li key={i}>{s}</li>)}
           </ol>
+          {onOpenFull && <button className="guide-full" onClick={() => onOpenFull(pageId)}>See what every tool on this page does <span aria-hidden="true">→</span></button>}
         </div>
       )}
     </div>

@@ -18,6 +18,7 @@ import KPIs      from '../../components/kpis/KPIs';
 import ToDo      from '../../components/todo/ToDo';
 import PageGuide   from '../../components/guide/PageGuide';
 import WelcomeTour from '../../components/guide/WelcomeTour';
+import UserGuide   from '../../components/guide/UserGuide';
 import DemoBanner  from '../../components/guide/DemoBanner';
 import { GUIDES, guideFor } from '../../components/guide/guides';
 
@@ -30,6 +31,9 @@ export default function PortalPage() {
   const [activePage, setActivePage] = useState('overview');
   const [editDeal,   setEditDeal]   = useState(null);
   const [tourOpen,   setTourOpen]   = useState(false);
+  const [guideOpen,  setGuideOpen]  = useState(false);
+  const [guidePage,  setGuidePage]  = useState('basics');
+  const openGuide = id => { setGuidePage(id || activePage); setGuideOpen(true); };
 
   // Show the welcome tour right after signing in
   useEffect(() => {
@@ -74,8 +78,10 @@ export default function PortalPage() {
       <Sidebar activePage={activePage} onNavigate={navigate} />
       <WelcomeTour open={tourOpen} onClose={() => setTourOpen(false)} user={currentUser} onNavigate={navigate} />
 
+      <UserGuide open={guideOpen} page={guidePage} user={currentUser} onClose={() => setGuideOpen(false)} onGo={navigate} />
+
       <div className="content">
-        <DemoBanner onOpenGuide={() => setTourOpen(true)} onSwitchUser={switchUser} />
+        <DemoBanner onOpenGuide={() => setTourOpen(true)} onOpenUserGuide={() => openGuide(activePage)} onSwitchUser={switchUser} />
         <main className="main">
           {PAGE_IDS.map(id => (
             <section key={id} className={`page${activePage === id ? ' active' : ''}`} aria-labelledby={`title-${id}`}>
@@ -87,7 +93,7 @@ export default function PortalPage() {
                   <p className="page-desc">{guideFor(id, currentUser)?.what}</p>
                 </div>
               </header>
-              <PageGuide pageId={id} />
+              <PageGuide pageId={id} onOpenFull={openGuide} />
               {id === 'settings'  ? <Settings /> :
                id === 'team'      ? <TeamManagement /> :
                id === 'activity'  ? <ActivityLog /> :
