@@ -496,3 +496,5 @@ body.dark .opt-card.on .opt-ico{color:#0B1311}
 .action-hint kbd{font-family:inherit;font-size:11px;background:var(--bg5);border:1px solid var(--line);border-radius:4px;padding:0 5px;margin-left:4px}
 @media (max-width:1000px){.submit-aside{position:static}}
 .sum-live .badge{align-self:flex-start}
+/* Keep toasts clear of the sticky save bar */
+body:has(.action-bar) .toast{bottom:92px}
