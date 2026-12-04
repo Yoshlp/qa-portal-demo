@@ -46,9 +46,10 @@ export const GUIDES = {
     title: 'Progress',
     what: 'Shows whether coaching worked by comparing each analyst’s issue rate across two periods.',
     steps: [
-      'Open the example preset “Coaching group”. It compares the last 4 weeks with the 4 weeks before.',
-      'Change the dates of either period, or add more analysts to the comparison.',
-      'Save a group of analysts as a preset to reuse it later.',
+      'Step 1: pick who to compare. Start from the saved example group, or add analysts one by one.',
+      'Step 2: choose the periods, for example the last 4 weeks against the 4 before.',
+      'Read the result below: each analyst shows Improved, No change or Got worse.',
+      'Save the analysts as a group to come back to them later.',
     ],
   },
   reports: {
