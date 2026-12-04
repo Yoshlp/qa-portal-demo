@@ -236,6 +236,19 @@ export default function Progress() {
               <div><b><CountUp value={usable.length - improved - worse} /></b><span>Same</span></div>
               <div className={worse ? 'warn' : ''}><b><CountUp value={worse} /></b><span>Worse</span></div>
             </div>
+            <div className="pg-who">
+              {[['Improved', 'good', usable.filter(r => r.diff < 0).sort((a, b) => a.diff - b.diff)], ['Got worse', 'bad', usable.filter(r => r.diff > 0).sort((a, b) => b.diff - a.diff)], ['No change', 'same', usable.filter(r => r.diff === 0)], ['No data', 'none', rows.filter(r => r.diff === null)]]
+                .filter(([, , list]) => list.length).map(([label, tone, list]) => (
+                  <div key={label} className={`pg-who-row ${tone}`}>
+                    <span className="pg-who-label">{label}</span>
+                    <div className="pg-who-names">
+                      {list.map(r => (
+                        <span key={r.name} className="pg-who-chip">{r.name}{r.diff !== null && r.diff !== 0 && <b>{r.diff < 0 ? '−' : '+'}{Math.abs(r.diff)} {Math.abs(r.diff) === 1 ? 'pt' : 'pts'}</b>}</span>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+            </div>
           </div>
 
           {rows.some(r => r.b.total || r.a.total) && (
