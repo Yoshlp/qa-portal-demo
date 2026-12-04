@@ -65,6 +65,8 @@ export const GUIDES = {
     title: 'Activity & approvals',
     what: 'Who did what and when, plus the requests that need an admin decision: KPI exceptions and disputed reviews.',
     steps: [
+      'The tiles at the top show what needs your decision. Click the first one to jump to it.',
+      'Activity log: filter by Reviews, Requests or Sign-ins, or search by case or person.',
       'Open Exception requests or Disputed reviews to see what is waiting.',
       'Approve or reject a request. In the demo, the master password is demo123.',
     ],

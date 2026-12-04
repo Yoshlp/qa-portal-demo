@@ -856,3 +856,63 @@ body.dark .rep-pick.on .rep-ico{color:#0B1311}
 @media (max-width:1100px){.rep-picks{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:700px){.rep-picks{grid-template-columns:repeat(2,minmax(0,1fr))}.rep-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (prefers-reduced-motion:reduce){.rep-body tr,.rep-about{animation:none}}
+
+/* ── Activity & approvals ── */
+.ac-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.ac-tiles>.kp-tile:only-child,.ac-tiles:has(>.kp-tile:nth-child(3):last-child){grid-template-columns:repeat(3,minmax(0,1fr))}
+.ac-tile-btn{all:unset;display:block;cursor:pointer;border-radius:14px}
+.ac-tile-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ac-tile-btn .kp-tile{height:100%;box-sizing:border-box}
+.ac-tile-btn:hover .kp-tile{transform:translateY(-2px);box-shadow:0 8px 20px -12px rgba(10,30,24,.4)}
+.ac-pane{animation:rise .3s cubic-bezier(.2,.8,.2,1) backwards}
+.ac-badge{margin-left:7px;font-size:10.5px;font-weight:700;padding:1px 7px;border-radius:999px;background:var(--warn);color:#fff}
+.ac-bar{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
+.ac-search{position:relative;display:flex;align-items:center;margin-bottom:16px}
+.ac-search svg{position:absolute;left:11px;color:var(--muted);pointer-events:none}
+.ac-search input{width:250px;height:36px;padding:0 30px 0 32px}
+.ac-search button{position:absolute;right:6px;border:none;background:none;color:var(--muted);font-size:17px;cursor:pointer;line-height:1}
+.ac-timeline{padding:4px 20px 8px}
+.ac-day-label{position:sticky;top:0;z-index:1;margin:0 -20px;padding:12px 20px 6px;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);background:linear-gradient(var(--surface) 75%,transparent)}
+.ac-ev{display:flex;align-items:center;gap:12px;padding:9px 0;font-size:14px;border-bottom:1px solid var(--line-2);animation:rise .3s cubic-bezier(.2,.8,.2,1) var(--d,0ms) backwards}
+.ac-day .ac-ev:last-child{border-bottom:none}
+.ac-ico{width:30px;height:30px;border-radius:9px;display:flex;align-items:center;justify-content:center;flex-shrink:0;background:var(--bg5);color:var(--muted)}
+.ac-ico.add{background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok)}
+.ac-ico.edit{background:var(--accent-soft);color:var(--accent-ink)}
+.ac-ico.del{background:color-mix(in srgb,var(--bad) 14%,transparent);color:var(--bad)}
+.ac-ico.login{background:rgba(91,75,138,.14);color:#6B5AA0}
+.ac-ev-msg{flex:1;min-width:0;line-height:1.4}
+.ac-who{display:inline-flex;align-items:center;gap:7px;font-size:13px;color:var(--muted);white-space:nowrap}
+.ac-who .av{width:22px;height:22px;font-size:9.5px}
+.ac-time{font-size:13px;color:var(--text4);white-space:nowrap;width:70px;text-align:right}
+.ac-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px;font-size:13px;color:var(--muted)}
+.ac-sec{margin-bottom:22px}
+.ac-sec-head{display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px;margin-bottom:10px}
+.ac-count{font-size:11.5px;padding:1px 8px;border-radius:999px;font-weight:700}
+.ac-count.warn{background:var(--warn-soft);color:var(--warn)}
+.ac-req{display:flex;gap:16px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--c,var(--line));border-radius:12px;padding:14px 16px;margin-bottom:10px;animation:rise .35s cubic-bezier(.2,.8,.2,1) var(--d,0ms) backwards;transition:box-shadow .18s,transform .18s}
+.ac-req:hover{box-shadow:0 8px 20px -14px rgba(10,30,24,.45);transform:translateY(-1px)}
+.ac-req.pending{--c:var(--warn)}.ac-req.approved{--c:var(--ok)}.ac-req.rejected{--c:var(--bad)}
+.ac-req-main{flex:1;min-width:260px}
+.ac-req-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.ac-req-title{font-weight:650;font-size:14.5px}
+.ac-arrow{color:var(--text4);font-weight:400;margin:0 2px}
+.ac-chip{font-size:12px;padding:2px 9px;border-radius:999px;background:var(--bg5);color:var(--muted)}
+.ac-pill{font-size:11.5px;padding:2px 9px;border-radius:999px;font-weight:600}
+.ac-pill.pending{background:var(--warn-soft);color:var(--warn)}.ac-pill.approved{background:var(--ok-soft);color:var(--ok)}.ac-pill.rejected{background:var(--bad-soft);color:var(--bad)}
+.ac-quote{font-size:13.5px;color:var(--text2);line-height:1.55;margin:0 0 8px;max-width:75ch}
+.ac-quote b{font-weight:600;font-style:normal}
+.ac-note{font-size:13px;padding:8px 11px;border-radius:8px;margin-bottom:8px;line-height:1.5}
+.ac-note.approved{background:var(--ok-soft);color:var(--ok)}.ac-note.rejected{background:var(--bad-soft);color:var(--bad)}.ac-note.pending{background:var(--warn-soft);color:var(--warn)}
+.ac-meta{font-size:12.5px;color:var(--text4);display:flex;gap:6px 16px;flex-wrap:wrap}
+.ac-actions{display:flex;gap:8px;flex-shrink:0;align-items:center;flex-wrap:wrap}
+.ac-ok{background:var(--ok);border-color:var(--ok);color:#fff}
+.ac-ok:hover:not(:disabled){filter:brightness(1.08);background:var(--ok);color:#fff}
+.ac-clear{display:flex;align-items:center;gap:14px;padding:18px 20px;border-radius:12px;border:1px dashed var(--line);background:var(--surface)}
+.ac-clear b{display:block;font-size:14.5px}.ac-clear span:not(.ac-clear-ico){font-size:13.5px;color:var(--muted)}
+.ac-clear-ico{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--accent-soft);color:var(--accent-ink);animation:sd-pop .4s cubic-bezier(.3,1.6,.5,1)}
+.ac-bar-cell{position:relative;display:inline-block;min-width:64px;padding:2px 6px;text-align:right}
+.ac-bar-cell i{position:absolute;inset:0 auto 0 0;border-radius:5px;background:var(--accent-soft);z-index:0;transition:width .5s cubic-bezier(.2,.8,.2,1)}
+.ac-bar-cell{z-index:0}
+@media (max-width:1000px){.ac-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:640px){.ac-who{display:none}}
+@media (prefers-reduced-motion:reduce){.ac-ev,.ac-req,.ac-pane,.ac-clear-ico{animation:none}}
