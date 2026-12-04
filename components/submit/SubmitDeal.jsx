@@ -1,11 +1,15 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
+
+const FIELD_ORDER = ['dealId', 'date', 'client', 'analyst', 'accStatus', 'accIssueType', 'accImpact', 'accDesc'];
+const FIELD_ID = { dealId: 'f-ref', date: 'f-date', client: 'f-client', analyst: 'f-analyst', accStatus: 'f-result', accIssueType: 'f-issue', accImpact: 'f-impact', accDesc: 'f-notes' };
 import { useData } from '../../hooks/useData';
 import { useAuth } from '../../hooks/useAuth';
 import { api } from '../../lib/api';
 import { logActivity } from '../../lib/activity';
 import { localDateStr, IMPACT_MAP, SUBMISSION_TYPES } from '../../lib/constants';
 import SearchableDropdown from '../ui/SearchableDropdown';
+import CountUp from '../ui/CountUp';
 import { toast } from '../ui/Toast';
 
 function prevBusinessDay() {
@@ -91,7 +95,13 @@ export default function SubmitDeal({ editDeal, onDone, onNavigate }) {
       if (!f.accDesc.trim()) e.accDesc = 'Describe what was wrong so the analyst can fix it.';
     }
     setErrors(e);
-    return Object.keys(e).length === 0;
+    const first = FIELD_ORDER.find(k => e[k]);
+    if (first) setTimeout(() => {
+      const el = document.getElementById(FIELD_ID[first]);
+      el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el?.focus({ preventScroll: true });
+    }, 30);
+    return !first;
   }
 
   async function save() {
@@ -111,6 +121,7 @@ export default function SubmitDeal({ editDeal, onDone, onNavigate }) {
     toast(isEdit ? 'Review updated.' : 'Review saved.', 'ok');
     await loadAll(false);
     setSaved({ ref: payload.dealId, edited: isEdit, issue: f.accStatus === 'Issue Found' });
+    document.querySelector('.content')?.scrollTo({ top: 0, behavior: 'smooth' });
     setF(emptyForm());
     if (onDone) onDone();
   }
@@ -121,14 +132,21 @@ export default function SubmitDeal({ editDeal, onDone, onNavigate }) {
     if (onNavigate) onNavigate('overview');
   }
 
+  useEffect(() => {
+    const onKey = e => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && !saving) { e.preventDefault(); save(); } };
+    const el = document.getElementById('f-form');
+    el?.addEventListener('keydown', onKey);
+    return () => el?.removeEventListener('keydown', onKey);
+  });
+
   const Err = ({ k }) => errors[k] ? <div className="field-hint" style={{ color: 'var(--bad)' }} role="alert">{errors[k]}</div> : null;
   const invalid = k => errors[k] ? { borderColor: 'var(--bad)' } : undefined;
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 300px', gap: 20, alignItems: 'start' }} className="submit-grid">
+    <div id="f-form" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 300px', gap: 20, alignItems: 'start' }} className="submit-grid">
       <div>
         {saved && (
-          <div className="card" style={{ borderColor: 'var(--ok)', background: 'var(--ok-soft)', display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+          <div className="card saved-banner" style={{ borderColor: 'var(--ok)', background: 'var(--ok-soft)', display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
             <div style={{ flex: 1, minWidth: 220 }}>
               <div style={{ fontWeight: 600, color: 'var(--ok)' }}>Review of {saved.ref} {saved.edited ? 'updated' : 'saved'}</div>
               <div style={{ fontSize: 13.5, color: 'var(--text2)', marginTop: 2 }}>It already counts in the Dashboard, KPIs and reports.</div>
@@ -155,14 +173,14 @@ export default function SubmitDeal({ editDeal, onDone, onNavigate }) {
               <Err k="date" />
             </div>
             <div>
-              <label>Client</label>
-              <SearchableDropdown options={S.clients.map(c => c.name)} value={f.client} onChange={pickClient} placeholder="Choose a client" allowBlank={false} />
+              <label htmlFor="f-client">Client</label>
+              <SearchableDropdown id="f-client" options={S.clients.map(c => c.name)} value={f.client} onChange={pickClient} placeholder="Choose a client" allowBlank={false} />
               {!errors.client && <div className="field-hint">{f.tl ? `Team leader: ${f.tl}` : 'The team leader fills in on its own.'}</div>}
               <Err k="client" />
             </div>
             <div>
-              <label>Analyst</label>
-              <SearchableDropdown options={S.analysts.map(a => a.name)} value={f.analyst} onChange={v => set('analyst', v)} placeholder="Choose an analyst" allowBlank={false} />
+              <label htmlFor="f-analyst">Analyst</label>
+              <SearchableDropdown id="f-analyst" options={S.analysts.map(a => a.name)} value={f.analyst} onChange={v => set('analyst', v)} placeholder="Choose an analyst" allowBlank={false} />
               <Err k="analyst" />
             </div>
           </div>
@@ -172,11 +190,9 @@ export default function SubmitDeal({ editDeal, onDone, onNavigate }) {
             {SUBMISSION_TYPES.map(t => {
               const on = f.submissionType === t.name;
               return (
-                <button key={t.name} type="button" role="radio" aria-checked={on} onClick={() => set('submissionType', t.name)}
-                  style={{ textAlign: 'left', padding: '10px 12px', borderRadius: 8, cursor: 'pointer', fontFamily: 'inherit', display: 'flex', flexDirection: 'column', justifyContent: 'flex-start',
-                    border: `1px solid ${on ? 'var(--accent)' : 'var(--line)'}`, background: on ? 'var(--accent-soft)' : 'var(--surface)', color: 'var(--ink)' }}>
-                  <div style={{ fontWeight: 600, fontSize: 14, color: on ? 'var(--accent-ink)' : 'var(--ink)' }}>{t.name}</div>
-                  <div style={{ fontSize: 12.5, color: 'var(--muted)', marginTop: 3, lineHeight: 1.4 }}>{t.desc}</div>
+                <button key={t.name} type="button" role="radio" aria-checked={on} className={`opt-card${on ? ' on' : ''}`} onClick={() => set('submissionType', t.name)}>
+                  <div className="opt-title">{t.name}</div>
+                  <div className="opt-desc">{t.desc}</div>
                 </button>
               );
             })}
@@ -191,13 +207,12 @@ export default function SubmitDeal({ editDeal, onDone, onNavigate }) {
               ['Issue Found', 'Issue found', 'Something needs to be corrected.', 'var(--bad)', 'var(--bad-soft)']].map(([v, l, sub, c, bg]) => {
               const on = f.accStatus === v;
               return (
-                <button key={v} type="button" role="radio" aria-checked={on} onClick={() => set('accStatus', v)}
-                  style={{ textAlign: 'left', padding: '12px 14px', borderRadius: 8, cursor: 'pointer', fontFamily: 'inherit',
-                    border: `1px solid ${on ? c : 'var(--line)'}`, background: on ? bg : 'var(--surface)', color: 'var(--ink)', display: 'flex', gap: 10, alignItems: 'flex-start' }}>
-                  <span style={{ width: 16, height: 16, borderRadius: '50%', marginTop: 2, flexShrink: 0, border: `2px solid ${on ? c : 'var(--line)'}`, background: on ? c : 'none', boxShadow: on ? 'inset 0 0 0 3px var(--surface)' : 'none' }} />
+                <button key={v} id={v === 'No Issues' ? FIELD_ID.accStatus : undefined} type="button" role="radio" aria-checked={on} className={`opt-card result${on ? ' on' : ''}`}
+                  style={{ '--c': c, '--cbg': bg }} onClick={() => set('accStatus', v)}>
+                  <span className="opt-dot" />
                   <span>
-                    <span style={{ display: 'block', fontWeight: 600, fontSize: 14.5, color: on ? c : 'var(--ink)' }}>{l}</span>
-                    <span style={{ display: 'block', fontSize: 13, color: 'var(--muted)', marginTop: 2 }}>{sub}</span>
+                    <span className="opt-title" style={{ display: 'block' }}>{l}</span>
+                    <span className="opt-desc" style={{ display: 'block' }}>{sub}</span>
                   </span>
                 </button>
               );
@@ -206,11 +221,11 @@ export default function SubmitDeal({ editDeal, onDone, onNavigate }) {
           <Err k="accStatus" />
 
           {f.accStatus === 'Issue Found' && (
-            <div style={{ marginTop: 6 }}>
+            <div className="reveal" style={{ marginTop: 18 }}>
               <div className="grid2" style={{ gap: '16px 16px' }}>
                 <div>
-                  <label>Issue type</label>
-                  <SearchableDropdown options={S.issueTypes.map(t => t.name)} value={f.accIssueType} onChange={pickIssueType} placeholder="Choose the type of issue" allowBlank={false} />
+                  <label htmlFor="f-issue">Issue type</label>
+                  <SearchableDropdown id="f-issue" options={S.issueTypes.map(t => t.name)} value={f.accIssueType} onChange={pickIssueType} placeholder="Choose the type of issue" allowBlank={false} />
                   {!errors.accIssueType && issueTypeInfo?.desc && <div className="field-hint">{issueTypeInfo.desc}</div>}
                   <Err k="accIssueType" />
                 </div>
@@ -218,16 +233,23 @@ export default function SubmitDeal({ editDeal, onDone, onNavigate }) {
                   <label>Impact</label>
                   <div className="seg" role="radiogroup" aria-label="Impact" style={{ width: '100%', display: 'flex' }}>
                     {['Low', 'Medium', 'High'].map(v => (
-                      <button key={v} type="button" role="radio" aria-checked={f.accImpact === v} className={f.accImpact === v ? 'active' : ''} style={{ flex: 1 }} onClick={() => set('accImpact', v)}>{v}</button>
+                      <button key={v} id={v === 'Low' ? FIELD_ID.accImpact : undefined} type="button" role="radio" aria-checked={f.accImpact === v} className={f.accImpact === v ? 'active' : ''} style={{ flex: 1 }} onClick={() => set('accImpact', v)}>{v}</button>
                     ))}
                   </div>
-                  {!errors.accImpact && suggestion && <div className="field-hint">Suggested: <strong>{suggestion.level}</strong>. {suggestion.reason}</div>}
+                  {!errors.accImpact && suggestion && (
+                    <div className="field-hint">Suggested: <strong>{suggestion.level}</strong>. {suggestion.reason}
+                      {suggestion.level.split(/\s+or\s+/).filter(l => ['Low', 'Medium', 'High'].includes(l) && l !== f.accImpact).map(l => (
+                        <button key={l} type="button" className="apply-chip" onClick={() => set('accImpact', l)}>Use {l}</button>
+                      ))}
+                    </div>
+                  )}
                   <Err k="accImpact" />
                 </div>
               </div>
               <label htmlFor="f-notes">Notes for the analyst</label>
               <textarea id="f-notes" value={f.accDesc} onChange={e => set('accDesc', e.target.value)} style={invalid('accDesc')}
                 placeholder="What was wrong and what the correct value or action should have been." />
+              <div className="field-hint" style={{ textAlign: 'right' }}>{f.accDesc.length} characters</div>
               <Err k="accDesc" />
             </div>
           )}
@@ -238,7 +260,7 @@ export default function SubmitDeal({ editDeal, onDone, onNavigate }) {
             ? <button className="btn" onClick={cancelEdit}>Cancel</button>
             : <button className="btn btn-ghost" onClick={() => { setF(emptyForm()); setErrors({}); }}>Clear form</button>}
           <button className="btn btn-primary btn-lg" onClick={save} disabled={saving}>
-            {saving ? 'Saving…' : isEdit ? 'Save changes' : 'Save review'}
+            {saving ? <><span className="spin" />Saving…</> : isEdit ? 'Save changes' : 'Save review'}
           </button>
         </div>
       </div>
@@ -247,7 +269,7 @@ export default function SubmitDeal({ editDeal, onDone, onNavigate }) {
       <aside style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         <div className="card" style={{ marginBottom: 0 }}>
           <div className="metric-label">Your reviews this week</div>
-          <div className="metric-val">{weekCount}</div>
+          <div className="metric-val"><CountUp value={weekCount} /></div>
           <div className="metric-sub">Target: 3 per assigned analyst each day</div>
         </div>
         <div className="card" style={{ marginBottom: 0 }}>

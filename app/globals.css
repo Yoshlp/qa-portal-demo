@@ -438,3 +438,28 @@ tr.row-pick.picked td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
 
 /* An open dropdown must sit above the cards that follow it */
 .card:has(.sdw.is-open),.metric:has(.sdw.is-open){position:relative;z-index:30}
+
+/* Log a review: choice cards, reveal, feedback */
+.opt-card{text-align:left;padding:11px 13px;border-radius:10px;cursor:pointer;font-family:inherit;display:flex;flex-direction:column;gap:3px;border:1px solid var(--line);background:var(--surface);color:var(--ink);transition:border-color .15s,background .15s,transform .12s,box-shadow .15s}
+.opt-card:hover{border-color:rgba(var(--accent-rgb),.5);transform:translateY(-1px);box-shadow:0 6px 16px -10px rgba(10,30,24,.35)}
+.opt-card:active{transform:scale(.985)}
+.opt-card.on{border-color:var(--accent);background:var(--accent-soft);box-shadow:0 0 0 3px rgba(var(--accent-rgb),.14)}
+.opt-title{font-weight:600;font-size:14px}
+.opt-card.on .opt-title{color:var(--accent-ink)}
+.opt-desc{font-size:12.5px;color:var(--muted);line-height:1.4}
+.opt-card.result{flex-direction:row;align-items:flex-start;gap:10px;padding:12px 14px}
+.opt-card.result:hover{border-color:var(--c)}
+.opt-card.result.on{border-color:var(--c);background:var(--cbg);box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 18%,transparent)}
+.opt-card.result.on .opt-title{color:var(--c)}
+.opt-dot{width:16px;height:16px;border-radius:50%;margin-top:2px;flex-shrink:0;border:2px solid var(--line);transition:background .18s,border-color .18s,box-shadow .18s}
+.opt-card.on .opt-dot{border-color:var(--c);background:var(--c);box-shadow:inset 0 0 0 3px var(--surface);animation:sd-pop .28s cubic-bezier(.3,1.6,.5,1)}
+.reveal{animation:reveal .3s cubic-bezier(.2,.8,.2,1) both;transform-origin:top}
+@keyframes reveal{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+.saved-banner{animation:reveal .35s cubic-bezier(.2,.8,.2,1) both}
+.apply-chip{margin-left:6px;border:1px solid rgba(var(--accent-rgb),.4);background:var(--accent-soft);color:var(--accent-ink);border-radius:999px;font-family:inherit;font-size:12px;font-weight:600;padding:1px 9px;cursor:pointer;transition:background .12s,transform .12s}
+.apply-chip:hover{background:rgba(var(--accent-rgb),.22)}.apply-chip:active{transform:scale(.95)}
+.field-hint[role=alert]{animation:shake .32s}
+@keyframes shake{0%,100%{transform:none}25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+.spin{width:14px;height:14px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:spin .7s linear infinite;display:inline-block}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.reveal,.saved-banner,.opt-dot,.field-hint[role=alert]{animation:none!important}.spin{animation-duration:2s!important}}
