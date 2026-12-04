@@ -831,3 +831,28 @@ body.dark .pg-range.a .pg-range-tag{color:#0B1311}
 .pg-rank-meta{font-size:12.5px;color:var(--muted)}
 .pg-rank li.none{opacity:.7}
 @media (max-width:900px){.pg-rank li{grid-template-columns:30px 1fr 52px}.pg-rank li .kp-g-bar,.pg-rank-meta{display:none}}
+
+/* ── Reports ── */
+.rep .rep-card{margin-bottom:16px}
+.rep-picks{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.rep-pick{gap:6px;padding:14px}
+.rep-ico{width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;background:var(--accent-soft);color:var(--accent-ink);transition:background .2s,color .2s,transform .2s}
+.rep-pick:hover .rep-ico{transform:scale(1.08)}
+.rep-pick.on .rep-ico{background:var(--accent);color:#fff}
+body.dark .rep-pick.on .rep-ico{color:#0B1311}
+.rep-who{font-size:12.5px;color:var(--muted)}
+.rep-about{font-size:14px;color:var(--muted);line-height:1.55;max-width:75ch;margin:14px 0 0;animation:rise .3s cubic-bezier(.2,.8,.2,1) backwards}
+.rep-row{display:flex;gap:12px;flex-wrap:wrap;margin-top:12px}
+.rep-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:20px 20px 0}
+.rep-top .step-head{margin-bottom:14px}
+.rep-dl{display:flex;gap:8px}
+.rep-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding:0 20px 16px}
+.rep-body tr{animation:rise .3s cubic-bezier(.2,.8,.2,1) var(--d,0ms) backwards}
+.rep-chip{display:inline-block;padding:2px 9px;border-radius:999px;font-weight:600;font-size:12.5px}
+.rep-chip.ok{background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok)}
+.rep-chip.warn{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
+.rep-chip.bad{background:color-mix(in srgb,var(--bad) 15%,transparent);color:var(--bad)}
+.rep-more{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 20px;font-size:13px;color:var(--muted);border-top:1px solid var(--line-2)}
+@media (max-width:1100px){.rep-picks{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:700px){.rep-picks{grid-template-columns:repeat(2,minmax(0,1fr))}.rep-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (prefers-reduced-motion:reduce){.rep-body tr,.rep-about{animation:none}}

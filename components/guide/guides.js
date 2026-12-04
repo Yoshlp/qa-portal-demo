@@ -56,9 +56,9 @@ export const GUIDES = {
     title: 'Reports',
     what: 'Ready-made reports to share with managers and clients. Pick one, choose a period, preview it and download it.',
     steps: [
-      'Choose a report on the left.',
-      'Pick a period such as Last week or This month.',
-      'Check the preview, then download it as Excel (CSV) or PDF.',
+      'Step 1: choose a report.',
+      'Step 2: pick a period such as Last week or This month, and filter by team leader.',
+      'Step 3: check the summary and preview, then download it as Excel (CSV) or PDF.',
     ],
   },
   activity: {

@@ -5,6 +5,8 @@ import { useAuth } from '../../hooks/useAuth';
 import { localDateStr } from '../../lib/constants';
 import { logActivity } from '../../lib/activity';
 import SearchableDropdown from '../ui/SearchableDropdown';
+import Step from '../ui/Step';
+import { Tile } from '../ui/KpiTile';
 import { toast } from '../ui/Toast';
 
 // ─────────────────────────────────────────────────────────────
@@ -35,6 +37,14 @@ function groupBy(rows, key) {
   rows.forEach(r => { (m[r[key]] = m[r[key]] || []).push(r); });
   return m;
 }
+
+const ICONS = {
+  team: <path d="M16 11a3 3 0 100-6 3 3 0 000 6zM8 11a3 3 0 100-6 3 3 0 000 6zM2 20c0-3 3-5 6-5s6 2 6 5M14 15.3c.6-.2 1.3-.3 2-.3 3 0 6 2 6 5" />,
+  issues: <path d="M12 3l9.5 17h-19L12 3zM12 10v4M12 17h.01" />,
+  clients: <path d="M4 20V6l8-3 8 3v14M9 20v-5h6v5M8 9h2M14 9h2M8 12h2M14 12h2" />,
+  reviewers: <path d="M4 5h16v11H9l-5 4V5zM8 9h8M8 12h5" />,
+  log: <path d="M6 3h9l4 4v14H6V3zM14 3v5h5M9 12h7M9 16h7" />,
+};
 
 const REPORTS = [
   {
@@ -137,6 +147,7 @@ export default function Reports() {
   const [tl, setTl]             = useState('');
   const [client, setClient]     = useState('');
   const [busy, setBusy]         = useState(false);
+  const [all, setAll]           = useState(false);
 
   const report = REPORTS.find(r => r.id === reportId);
   const [from, to] = periodId === 'custom' ? [custom.from, custom.to] : PERIODS.find(p => p.id === periodId).range();
@@ -194,65 +205,60 @@ export default function Reports() {
   }
 
   const PREVIEW = 8;
+  const shownRows = all ? table.body : table.body.slice(0, PREVIEW);
+  const rate = pct(issues, rows.length);
+  const tone = r => (r <= 10 ? 'ok' : r <= 20 ? 'warn' : 'bad');
+  const pick = id => { setReportId(id); setAll(false); };
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: '280px minmax(0,1fr)', gap: 20, alignItems: 'start' }} className="rep-grid">
-      {/* Report picker */}
-      <nav aria-label="Reports" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 2 }}>Choose a report</div>
-        {REPORTS.map(r => {
-          const on = r.id === reportId;
-          return (
-            <button key={r.id} onClick={() => setReportId(r.id)} aria-pressed={on}
-              style={{ textAlign: 'left', padding: '12px 14px', borderRadius: 10, cursor: 'pointer', fontFamily: 'inherit',
-                border: `1px solid ${on ? 'var(--accent)' : 'var(--line)'}`, background: on ? 'var(--accent-soft)' : 'var(--surface)', color: 'var(--ink)' }}>
-              <div style={{ fontWeight: 600, fontSize: 14.5, color: on ? 'var(--accent-ink)' : 'var(--ink)' }}>{r.name}</div>
-              <div style={{ fontSize: 13, color: 'var(--muted)', marginTop: 2 }}>{r.who}</div>
-            </button>
-          );
-        })}
-      </nav>
+    <div className="rep">
+      <div className="card rep-card">
+        <Step n={1} done title="Choose a report" sub="Each one is a table, so the download always matches the preview." />
+        <div className="rep-picks" role="group" aria-label="Reports">
+          {REPORTS.map(r => {
+            const on = r.id === reportId;
+            return (
+              <button key={r.id} className={`opt-card rep-pick${on ? ' on' : ''}`} aria-pressed={on} onClick={() => pick(r.id)}>
+                <span className="rep-ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{ICONS[r.id]}</svg></span>
+                <span className="opt-title">{r.name}</span>
+                <span className="rep-who">{r.who}</span>
+              </button>
+            );
+          })}
+        </div>
+        <p className="rep-about" key={report.id}>{report.about}</p>
+      </div>
 
-      <div>
-        {/* Settings */}
-        <div className="card">
-          <div className="card-title" style={{ marginBottom: 4 }}>{report.name}</div>
-          <p style={{ fontSize: 14, color: 'var(--muted)', lineHeight: 1.55, maxWidth: '70ch', marginBottom: 16 }}>{report.about}</p>
-
-          <label>Period</label>
-          <div className="seg" role="group" aria-label="Period" style={{ flexWrap: 'wrap' }}>
-            {PERIODS.map(p => <button key={p.id} className={periodId === p.id ? 'active' : ''} aria-pressed={periodId === p.id} onClick={() => setPeriodId(p.id)}>{p.label}</button>)}
+      <div className="card rep-card">
+        <Step n={2} done title="Choose the period and who to include" />
+        <label>Period</label>
+        <div className="seg" role="group" aria-label="Period" style={{ flexWrap: 'wrap' }}>
+          {PERIODS.map(p => <button key={p.id} className={periodId === p.id ? 'active' : ''} aria-pressed={periodId === p.id} onClick={() => { setPeriodId(p.id); setAll(false); }}>{p.label}</button>)}
+        </div>
+        {periodId === 'custom' && (
+          <div className="rep-row">
+            <div><label htmlFor="r-from" style={{ marginTop: 0 }}>From</label><input id="r-from" type="date" value={custom.from} max={custom.to} onChange={e => setCustom(c => ({ ...c, from: e.target.value }))} style={{ width: 170 }} /></div>
+            <div><label htmlFor="r-to" style={{ marginTop: 0 }}>To</label><input id="r-to" type="date" value={custom.to} min={custom.from} onChange={e => setCustom(c => ({ ...c, to: e.target.value }))} style={{ width: 170 }} /></div>
           </div>
-          {periodId === 'custom' && (
-            <div style={{ display: 'flex', gap: 12, marginTop: 10, flexWrap: 'wrap' }}>
-              <div><label htmlFor="r-from" style={{ marginTop: 0 }}>From</label><input id="r-from" type="date" value={custom.from} max={custom.to} onChange={e => setCustom(c => ({ ...c, from: e.target.value }))} style={{ width: 170 }} /></div>
-              <div><label htmlFor="r-to" style={{ marginTop: 0 }}>To</label><input id="r-to" type="date" value={custom.to} min={custom.from} onChange={e => setCustom(c => ({ ...c, to: e.target.value }))} style={{ width: 170 }} /></div>
+        )}
+        <div className="rep-row">
+          <div style={{ width: 220 }}>
+            <label>Team leader</label>
+            <SearchableDropdown options={S.teamLeaders.map(t => t.name)} value={tl} onChange={setTl} placeholder="All team leaders" allowBlank blankLabel="All team leaders" />
+          </div>
+          {report.clientFilter && (
+            <div style={{ width: 240 }}>
+              <label>Client</label>
+              <SearchableDropdown options={S.clients.map(c => c.name)} value={client} onChange={setClient} placeholder="All clients" allowBlank blankLabel="All clients" />
             </div>
           )}
-
-          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-            <div style={{ width: 220, marginTop: 4 }}>
-              <label>Team leader</label>
-              <SearchableDropdown options={S.teamLeaders.map(t => t.name)} value={tl} onChange={setTl} placeholder="All team leaders" allowBlank blankLabel="All team leaders" />
-            </div>
-            {report.clientFilter && (
-              <div style={{ width: 240, marginTop: 4 }}>
-                <label>Client</label>
-                <SearchableDropdown options={S.clients.map(c => c.name)} value={client} onChange={setClient} placeholder="All clients" allowBlank blankLabel="All clients" />
-              </div>
-            )}
-          </div>
         </div>
+      </div>
 
-        {/* Preview */}
-        <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '16px 20px', flexWrap: 'wrap', borderBottom: '1px solid var(--line-2)' }}>
-            <div style={{ flex: 1, minWidth: 220 }}>
-              <div style={{ fontWeight: 600, fontSize: 15 }}>Preview</div>
-              <div style={{ fontSize: 13, color: 'var(--muted)', marginTop: 2 }}>
-                {periodText}. {rows.length} cases reviewed, {pct(issues, rows.length)}% with issues.
-              </div>
-            </div>
+      <div className="card rep-card" style={{ padding: 0, overflow: 'hidden' }}>
+        <div className="rep-top">
+          <Step n={3} done={rows.length > 0} title="Preview and download" sub={`${title} · ${periodText}`} />
+          <div className="rep-dl">
             <button className="btn" onClick={downloadCsv} disabled={!rows.length}>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg>
               Excel (CSV)
@@ -262,30 +268,39 @@ export default function Reports() {
               {busy ? 'Creating PDF…' : 'PDF'}
             </button>
           </div>
-          <div className="table-wrap">
-            <table>
-              <thead><tr>{table.head.map((h, i) => <th key={h} className={(table.numeric || []).includes(i) ? 'num' : ''}>{h}</th>)}</tr></thead>
-              <tbody>
-                {table.body.slice(0, PREVIEW).map((r, i) => (
-                  <tr key={i}>{r.map((c, j) => (
+        </div>
+        <div className="rep-tiles">
+          <Tile label="Cases reviewed" value={rows.length} />
+          <Tile label="With issues" value={issues} />
+          <Tile label="Issue rate" value={rate} unit="%" tone={rows.length ? tone(rate) : undefined} pct={rows.length ? rate : undefined} />
+          <Tile label="Rows in report" value={table.body.length} />
+        </div>
+        <div className="table-wrap">
+          <table>
+            <thead><tr>{table.head.map((h, i) => <th key={h} className={(table.numeric || []).includes(i) ? 'num' : ''}>{h}</th>)}</tr></thead>
+            <tbody key={`${report.id}-${from}-${to}-${tl}-${client}`} className="rep-body">
+              {shownRows.map((r, i) => (
+                <tr key={i} style={{ '--d': `${Math.min(i, 12) * 25}ms` }}>{r.map((c, j) => {
+                  const isRate = table.head[j] === 'Issue rate';
+                  return (
                     <td key={j} className={(table.numeric || []).includes(j) ? 'num' : ''}
                       style={j === 0 ? { fontWeight: 500 } : (table.wide && j === r.length - 1) ? { maxWidth: 260, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: 'var(--muted)' } : undefined}>
-                      {c === '' ? <span style={{ color: 'var(--text5)' }}>—</span> : c}
+                      {c === '' ? <span style={{ color: 'var(--text5)' }}>—</span> : isRate ? <span className={`rep-chip ${tone(parseInt(c))}`}>{c}</span> : c}
                     </td>
-                  ))}</tr>
-                ))}
-                {!table.body.length && <tr><td colSpan={table.head.length} className="empty">No reviews in this period. Choose a longer period or remove a filter.</td></tr>}
-              </tbody>
-            </table>
-          </div>
-          {table.body.length > PREVIEW && (
-            <div style={{ padding: '12px 20px', fontSize: 13, color: 'var(--muted)', borderTop: '1px solid var(--line-2)' }}>
-              Showing the first {PREVIEW} of {table.body.length} rows. The download includes all of them.
-            </div>
-          )}
+                  );
+                })}</tr>
+              ))}
+              {!table.body.length && <tr><td colSpan={table.head.length} className="empty">No reviews in this period. Choose a longer period or remove a filter.</td></tr>}
+            </tbody>
+          </table>
         </div>
+        {table.body.length > PREVIEW && (
+          <div className="rep-more">
+            <span>{all ? `Showing all ${table.body.length} rows.` : `Showing the first ${PREVIEW} of ${table.body.length} rows. The download includes all of them.`}</span>
+            <button className="btn btn-ghost" onClick={() => setAll(a => !a)}>{all ? 'Show fewer' : 'Show all rows'}</button>
+          </div>
+        )}
       </div>
-      <style>{`@media (max-width: 1000px){ .rep-grid{ grid-template-columns: 1fr !important; } }`}</style>
     </div>
   );
 }
