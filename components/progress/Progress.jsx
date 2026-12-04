@@ -405,7 +405,7 @@ export default function Progress() {
             </div>
           )}
 
-          <div className="pg-cards" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${n > 3 ? 640 : n > 2 ? 520 : 380}px, 1fr))` }}>
+          <div className="pg-cards" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(min(${n > 3 ? 640 : n > 2 ? 520 : 380}px, 100%), 1fr))` }}>
             {rows.map((r, i) => {
               const [vText, vCls] = verdict(r);
               const thin = r.ps.some(x => x.total && x.total < MIN_REVIEWS);

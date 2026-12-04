@@ -19,7 +19,7 @@ import ToDo      from '../../components/todo/ToDo';
 import PageGuide   from '../../components/guide/PageGuide';
 import WelcomeTour from '../../components/guide/WelcomeTour';
 import DemoBanner  from '../../components/guide/DemoBanner';
-import { GUIDES } from '../../components/guide/guides';
+import { GUIDES, guideFor } from '../../components/guide/guides';
 
 const PAGE_IDS = ['overview', 'submit', 'todo', 'kpis', 'scorecard', 'progress', 'reports', 'activity', 'team', 'settings'];
 
@@ -84,7 +84,7 @@ export default function PortalPage() {
                   <h1 className="page-title" id={`title-${id}`}>
                     {id === 'submit' && editDeal ? 'Edit review' : GUIDES[id]?.title}
                   </h1>
-                  <p className="page-desc">{GUIDES[id]?.what}</p>
+                  <p className="page-desc">{guideFor(id, currentUser)?.what}</p>
                 </div>
               </header>
               <PageGuide pageId={id} />

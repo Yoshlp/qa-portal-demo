@@ -1,12 +1,14 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { GUIDES } from './guides';
+import { guideFor } from './guides';
+import { useAuth } from '../../hooks/useAuth';
 
 const KEY = 'qa_guide_hidden_';
 
 // Collapsible "Try it" panel shown under each page title.
 export default function PageGuide({ pageId }) {
-  const g = GUIDES[pageId];
+  const { currentUser } = useAuth();
+  const g = guideFor(pageId, currentUser);
   const [open, setOpen] = useState(true);
 
   useEffect(() => {

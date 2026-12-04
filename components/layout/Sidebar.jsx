@@ -33,12 +33,12 @@ export function Icon({ name }) {
 export const NAV_GROUPS = [
   { label: 'Work', items: [
     { id: 'overview', label: 'Dashboard',     who: 'all' },
-    { id: 'submit',   label: 'Log a review',  who: 'reviewers' },
+    { id: 'submit',   label: 'Log a review',  who: 'all' },
     { id: 'todo',     label: 'To do',         who: 'reviewers' },
   ]},
   { label: 'Performance', items: [
-    { id: 'kpis',      label: 'KPIs',      who: 'reviewers' },
-    { id: 'scorecard', label: 'Scorecard', who: 'reviewers' },
+    { id: 'kpis',      label: 'KPIs',      who: 'admin' },
+    { id: 'scorecard', label: 'Scorecard', who: 'admin' },
     { id: 'progress',  label: 'Progress',  who: 'admin' },
   ]},
   { label: 'Manage', items: [

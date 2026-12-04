@@ -14,7 +14,7 @@ export const GUIDES = {
   },
   submit: {
     title: 'Log a review',
-    what: 'The form a reviewer fills in after checking a case. It suggests the right impact level and blocks duplicate reviews.',
+    what: 'The form a reviewer or team leader fills in after checking a case. It suggests the right impact level and blocks duplicate reviews.',
     steps: [
       'Pick a client. The team leader fills in on its own.',
       'Choose the analyst and type a new case reference, for example CR-99001.',
@@ -64,6 +64,14 @@ export const GUIDES = {
   activity: {
     title: 'Activity & approvals',
     what: 'Who did what and when, plus the requests that need an admin decision: KPI exceptions and disputed reviews.',
+    viewer: {
+      what: 'The reviews you disputed and what the approvers decided.',
+      steps: [
+        'The tiles show how many of your disputes are waiting, approved or rejected.',
+        'Open a case with an issue on the Dashboard and choose “Dispute this review” to send a new one.',
+        'When a dispute is decided, you see the approver’s note here.',
+      ],
+    },
     steps: [
       'The tiles at the top show what needs your decision. Click the first one to jump to it.',
       'Activity log: filter by Reviews, Requests or Sign-ins, or search by case or person.',
@@ -102,12 +110,19 @@ export function tourFor(user) {
   ];
   if (user.role === 'viewer') return [
     ['overview', 'Review your team’s results and open a case'],
+    ['submit',   'Log a review'],
     ['activity', 'Follow the reviews you disputed'],
   ];
   return [
     ['submit',    'Log a review'],
     ['overview',  'Find it on the Dashboard'],
-    ['kpis',      'Check your daily targets'],
-    ['scorecard', 'Compare analysts'],
+    ['todo',      'Plan your tasks'],
   ];
+}
+
+// Page copy for the signed-in user (some pages read differently for non-admins)
+export function guideFor(id, user) {
+  const g = GUIDES[id];
+  if (g?.viewer && user && user.role !== 'admin') return { ...g, ...g.viewer };
+  return g;
 }
