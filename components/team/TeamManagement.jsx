@@ -1,609 +1,159 @@
 'use client';
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useRef, useEffect } from 'react';
 import { useData } from '../../hooks/useData';
 import { api, renameInDeals } from '../../lib/api';
 import { ini } from '../../lib/constants';
 import Modal from '../ui/Modal';
 import SearchableDropdown from '../ui/SearchableDropdown';
+import CountUp from '../ui/CountUp';
 import { toast } from '../ui/Toast';
 
-// ── Clients Tab ──────────────────────────────────────
-function ClientsTab() {
-  const { S, loadAll } = useData();
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const tone = r => (r <= 10 ? 'ok' : r <= 20 ? 'warn' : 'bad');
+
+// ── One roster (clients, team leaders or analysts) ───────
+// cfg: kind, noun, nounPlural, items, tlOptions?, stats(item), sub(item), extra(item),
+//      needsTl, save(editing, name, tl), warn(items), removeOne(item), placeholder
+function Roster({ cfg }) {
+  const { loadAll } = useData();
   const [search, setSearch]     = useState('');
+  const [sort, setSort]         = useState('name');
   const [modal, setModal]       = useState(false);
   const [editing, setEditing]   = useState(null);
   const [name, setName]         = useState('');
   const [tl, setTl]             = useState('');
   const [saving, setSaving]     = useState(false);
-  const [selected, setSelected] = useState(new Set());
-  const [deleting, setDeleting] = useState(false);
+  const [selected, setSelected] = useState(() => new Set());
+  const [confirm, setConfirm]   = useState(null); // { items }
+  const [busy, setBusy]         = useState(false);
+  const nameRef = useRef(null);
 
-  const tlOptions = S.teamLeaders.map(t => t.name).sort();
+  const rows = useMemo(() => {
+    const t = search.trim().toLowerCase();
+    const list = cfg.items
+      .map(it => ({ it, st: cfg.stats(it) }))
+      .filter(({ it }) => !t || (it.name || '').toLowerCase().includes(t) || (cfg.needsTl && (it.tl || '').toLowerCase().includes(t)));
+    list.sort((a, b) => sort === 'reviews' ? b.st.total - a.st.total || a.it.name.localeCompare(b.it.name) : (a.it.name || '').localeCompare(b.it.name || ''));
+    return list;
+  }, [cfg, search, sort]);
 
-  const filtered = useMemo(() =>
-    S.clients.filter(c =>
-      !search ||
-      (c.name || '').toLowerCase().includes(search.toLowerCase()) ||
-      (c.tl   || '').toLowerCase().includes(search.toLowerCase())
-    ), [S.clients, search]);
+  const maxReviews = Math.max(1, ...rows.map(r => r.st.total));
+  const allSelected = rows.length > 0 && rows.every(r => selected.has(r.it.id));
 
-  const allSelected = filtered.length > 0 && filtered.every(c => selected.has(c.id));
+  useEffect(() => { if (modal) setTimeout(() => nameRef.current?.focus(), 60); }, [modal]);
 
-  function toggleAll() {
-    if (allSelected) {
-      setSelected(new Set());
-    } else {
-      setSelected(new Set(filtered.map(c => c.id)));
-    }
+  function toggle(id) {
+    setSelected(prev => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n; });
   }
-
-  function toggleOne(id) {
-    setSelected(prev => {
-      const next = new Set(prev);
-      next.has(id) ? next.delete(id) : next.add(id);
-      return next;
-    });
-  }
-
-  function openAdd() {
-    setEditing(null); setName(''); setTl(''); setModal(true);
-  }
-  function openEdit(c) {
-    setEditing(c); setName(c.name || ''); setTl(c.tl || ''); setModal(true);
-  }
+  function openAdd()  { setEditing(null); setName(''); setTl(''); setModal(true); }
+  function openEdit(it) { setEditing(it); setName(it.name || ''); setTl(it.tl || ''); setModal(true); }
 
   async function save() {
-    if (!name.trim() || !tl) { toast('Please fill in all fields.', 'err'); return; }
+    if (!name.trim() || (cfg.needsTl && !tl)) { toast(cfg.needsTl ? 'Please fill in all fields.' : 'Please enter a name.', 'err'); return; }
     setSaving(true);
-    const isNew   = !editing;
-    const newName = name.trim();
-    const oldName = editing?.name;
-    const oldTl   = editing?.tl;
-
-    await api({
-      action: isNew ? 'saveClient' : 'updateClient',
-      data: JSON.stringify(isNew ? { name: newName, tl } : { id: editing.id, name: newName, tl }),
-    });
-
-    if (!isNew) {
-      if (oldName && oldName !== newName) {
-        await renameInDeals('client', oldName, { client: newName, tl });
-      }
-      if (oldTl && oldTl !== tl) {
-        await renameInDeals('client', newName, { tl });
-      }
-    }
-
+    await cfg.save(editing, name.trim(), tl);
     setSaving(false);
     setModal(false);
-    toast(isNew ? 'Client added.' : 'Client updated.', 'ok');
+    toast(editing ? `${cfg.noun} updated.` : `${cfg.noun} added.`, 'ok');
     loadAll(false);
   }
 
-  async function remove(c) {
-    const dealCount = S.deals.filter(d => d.client === c.name).length;
-    let msg = `Remove client "${c.name}"?`;
-    if (dealCount > 0)
-      msg += `\n\nWARNING: This will also permanently delete ${dealCount} review${dealCount !== 1 ? 's' : ''} associated with this client. This cannot be undone.`;
-    if (!confirm(msg)) return;
-
-    const deleteOps = S.deals
-      .filter(d => d.client === c.name)
-      .map(d => api({ action: 'deleteDeal', id: d.id }));
-    await Promise.all(deleteOps);
-    await api({ action: 'deleteClient', id: c.id });
-    toast(`Client and ${dealCount} review${dealCount !== 1 ? 's' : ''} removed.`, 'ok');
-    loadAll(false);
-  }
-
-  async function deleteSelected() {
-    const toDelete = S.clients.filter(c => selected.has(c.id));
-    const totalDeals = toDelete.reduce((sum, c) =>
-      sum + S.deals.filter(d => d.client === c.name).length, 0);
-    let msg = `Remove ${toDelete.length} client${toDelete.length !== 1 ? 's' : ''}?`;
-    if (totalDeals > 0)
-      msg += `\n\nWARNING: This will also permanently delete ${totalDeals} review${totalDeals !== 1 ? 's' : ''} associated with these clients. This cannot be undone.`;
-    if (!confirm(msg)) return;
-
-    setDeleting(true);
-    for (const c of toDelete) {
-      const dealOps = S.deals
-        .filter(d => d.client === c.name)
-        .map(d => api({ action: 'deleteDeal', id: d.id }));
-      await Promise.all(dealOps);
-      await api({ action: 'deleteClient', id: c.id });
-    }
-    setDeleting(false);
+  async function runRemove() {
+    const items = confirm.items;
+    setBusy(true);
+    for (const it of items) await cfg.removeOne(it);
+    setBusy(false);
+    setConfirm(null);
     setSelected(new Set());
-    toast(`${toDelete.length} client${toDelete.length !== 1 ? 's' : ''} and ${totalDeals} review${totalDeals !== 1 ? 's' : ''} removed.`, 'ok');
+    toast(`${plural(items.length, cfg.noun.toLowerCase())} removed.`, 'ok');
     loadAll(false);
   }
+
+  const warning = confirm ? cfg.warn(confirm.items) : '';
+  const onEnter = e => { if (e.key === 'Enter') { e.preventDefault(); save(); } };
 
   return (
     <>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '.75rem', gap: '.75rem', flexWrap: 'wrap' }}>
-        <div className="search-bar" style={{ flex: 1, minWidth: 180, maxWidth: 320 }}>
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
-          <input type="text" placeholder="Search clients or leaders..." value={search} onChange={e => setSearch(e.target.value)} />
+      <div className="tm-bar">
+        <div className="ac-search" style={{ marginBottom: 0 }}>
+          <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.8" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="M10.6 10.6L14 14" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
+          <input type="text" placeholder={cfg.searchPh} aria-label={`Search ${cfg.nounPlural}`} value={search} onChange={e => setSearch(e.target.value)} />
+          {search && <button type="button" aria-label="Clear search" onClick={() => setSearch('')}>×</button>}
         </div>
-        <button className="btn btn-sm btn-primary" onClick={openAdd}>Add client</button>
+        <div className="seg" role="group" aria-label="Sort" style={{ marginBottom: 0 }}>
+          <button className={sort === 'name' ? 'active' : ''} aria-pressed={sort === 'name'} onClick={() => setSort('name')}>A to Z</button>
+          <button className={sort === 'reviews' ? 'active' : ''} aria-pressed={sort === 'reviews'} onClick={() => setSort('reviews')}>Most reviews</button>
+        </div>
+        <span className="tm-spacer" />
+        {rows.length > 0 && <button className="btn btn-sm btn-ghost" onClick={() => setSelected(allSelected ? new Set() : new Set(rows.map(r => r.it.id)))}>{allSelected ? 'Clear selection' : 'Select all'}</button>}
+        <button className="btn btn-primary" onClick={openAdd}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+          Add {cfg.noun.toLowerCase()}
+        </button>
       </div>
 
-      {selected.size > 0 && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: '.75rem', background: 'var(--bg3)', borderRadius: 8, padding: '8px 12px' }}>
-          <span style={{ fontSize: 13, color: 'var(--text2)', flex: 1 }}>{selected.size} selected</span>
-          <button className="btn btn-sm btn-danger" onClick={deleteSelected} disabled={deleting}>
-            {deleting ? 'Deleting...' : 'Delete selected'}
-          </button>
-          <button className="btn btn-sm" onClick={() => setSelected(new Set())} style={{ color: 'var(--text4)' }}>
-            Clear
-          </button>
+      {rows.length === 0 ? (
+        <div className="card tm-empty">
+          {cfg.items.length === 0
+            ? <><b>No {cfg.nounPlural} yet</b><span>Add the first one to start using it in reviews and reports.</span><button className="btn btn-primary" onClick={openAdd}>Add {cfg.noun.toLowerCase()}</button></>
+            : <><b>No {cfg.nounPlural} match “{search}”</b><button className="btn" onClick={() => setSearch('')}>Clear search</button></>}
+        </div>
+      ) : (
+        <div className="tm-grid" key={`${sort}-${search ? 's' : ''}`}>
+          {rows.map(({ it, st }, i) => {
+            const on = selected.has(it.id);
+            return (
+              <div key={it.id} className={`tm-card${on ? ' on' : ''}${selected.size ? ' picking' : ''}`} style={{ '--d': `${Math.min(i, 12) * 28}ms` }}>
+                <label className="tm-check" title="Select">
+                  <input type="checkbox" checked={on} onChange={() => toggle(it.id)} aria-label={`Select ${it.name}`} />
+                </label>
+                <div className="tm-top">
+                  <span className={`tm-av ${cfg.kind}`}>{ini(it.name)}</span>
+                  <div className="tm-id">
+                    <div className="tm-name">{it.name}</div>
+                    <div className="tm-sub">{cfg.sub(it)}</div>
+                  </div>
+                </div>
+                <div className="tm-stats">
+                  <div><b>{st.total}</b><span>reviews</span></div>
+                  <div><b>{st.total ? <span className={`rep-chip ${tone(st.rate)}`}>{st.rate}%</span> : '—'}</b><span>issue rate</span></div>
+                </div>
+                <div className="tm-meter" title={`${st.total} reviews`}><i style={{ width: `${(st.total / maxReviews) * 100}%` }} /></div>
+                {cfg.extra(it)}
+                <div className="tm-actions">
+                  <button className="btn btn-sm" onClick={() => openEdit(it)}>Edit</button>
+                  <button className="btn btn-sm btn-ghost tm-rm" onClick={() => setConfirm({ items: [it] })}>Remove</button>
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}
 
-      <div className="card" style={{ padding: 0 }}>
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th style={{ width: 36 }}>
-                  <input type="checkbox" checked={allSelected} onChange={toggleAll} />
-                </th>
-                <th>Client</th><th>Team leader</th><th>Reviews</th><th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.length === 0 ? (
-                <tr><td colSpan={5} className="empty">No clients match.</td></tr>
-              ) : filtered.map(c => {
-                const dealCount = S.deals.filter(d => d.client === c.name).length;
-                return (
-                  <tr key={c.id}>
-                    <td>
-                      <input type="checkbox" checked={selected.has(c.id)} onChange={() => toggleOne(c.id)} />
-                    </td>
-                    <td>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <div className="av">{ini(c.name)}</div>{c.name}
-                      </div>
-                    </td>
-                    <td>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <div className="av" style={{ background: 'var(--ok-soft)', color: 'var(--ok)' }}>{ini(c.tl)}</div>
-                        {c.tl || '—'}
-                      </div>
-                    </td>
-                    <td style={{ color: 'var(--text3)', fontSize: 13 }}>{dealCount}</td>
-                    <td>
-                      <div className="ra">
-                        <button className="btn btn-sm" onClick={() => openEdit(c)}>Edit</button>
-                        <button className="btn btn-sm btn-danger" onClick={() => remove(c)}>Remove</button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+      {selected.size > 0 && (
+        <div className="action-bar tm-bulk" role="region" aria-label="Selection">
+          <span><b>{selected.size}</b> selected</span>
+          <button className="btn btn-ghost" onClick={() => setSelected(new Set())}>Clear</button>
+          <button className="btn btn-danger" onClick={() => setConfirm({ items: cfg.items.filter(x => selected.has(x.id)) })}>Delete selected</button>
         </div>
-      </div>
+      )}
 
-      <Modal
-        open={modal}
-        onClose={() => setModal(false)}
-        title={editing ? 'Edit client' : 'Add client'}
-        footer={
-          <>
-            <button className="btn btn-primary" onClick={save} disabled={saving}>
-              {saving ? 'Saving...' : 'Save'}
-            </button>
-            <button className="btn" onClick={() => setModal(false)}>Cancel</button>
-          </>
-        }
-      >
-        <label>Client name *</label>
-        <input value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Nitro" />
-        <label>Team leader *</label>
-        <SearchableDropdown
-          options={tlOptions}
-          value={tl}
-          onChange={setTl}
-          placeholder="Select team leader"
-          allowBlank={false}
-        />
+      <Modal open={modal} onClose={() => setModal(false)} title={editing ? `Edit ${cfg.noun.toLowerCase()}` : `Add ${cfg.noun.toLowerCase()}`}
+        footer={<><button className="btn btn-primary" onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save'}</button><button className="btn" onClick={() => setModal(false)}>Cancel</button></>}>
+        <label htmlFor="tm-name">{cfg.noun} name *</label>
+        <input id="tm-name" ref={nameRef} value={name} onChange={e => setName(e.target.value)} onKeyDown={onEnter} placeholder={cfg.placeholder} />
+        {cfg.needsTl && <>
+          <label>Team leader *</label>
+          <SearchableDropdown options={cfg.tlOptions} value={tl} onChange={setTl} placeholder="Select team leader" allowBlank={false} />
+        </>}
+        {editing && cfg.renameNote && <p className="tm-note">{cfg.renameNote}</p>}
       </Modal>
-    </>
-  );
-}
 
-// ── Team Leaders Tab ─────────────────────────────────
-function TeamLeadersTab() {
-  const { S, loadAll } = useData();
-  const [search, setSearch]     = useState('');
-  const [modal, setModal]       = useState(false);
-  const [editing, setEditing]   = useState(null);
-  const [name, setName]         = useState('');
-  const [saving, setSaving]     = useState(false);
-  const [selected, setSelected] = useState(new Set());
-  const [deleting, setDeleting] = useState(false);
-
-  const filtered = useMemo(() =>
-    S.teamLeaders.filter(t =>
-      !search || (t.name || '').toLowerCase().includes(search.toLowerCase())
-    ), [S.teamLeaders, search]);
-
-  const allSelected = filtered.length > 0 && filtered.every(t => selected.has(t.id));
-
-  function toggleAll() {
-    if (allSelected) {
-      setSelected(new Set());
-    } else {
-      setSelected(new Set(filtered.map(t => t.id)));
-    }
-  }
-
-  function toggleOne(id) {
-    setSelected(prev => {
-      const next = new Set(prev);
-      next.has(id) ? next.delete(id) : next.add(id);
-      return next;
-    });
-  }
-
-  function openAdd() { setEditing(null); setName(''); setModal(true); }
-  function openEdit(t) { setEditing(t); setName(t.name || ''); setModal(true); }
-
-  async function save() {
-    if (!name.trim()) { toast('Please enter a name.', 'err'); return; }
-    setSaving(true);
-    const isNew   = !editing;
-    const newName = name.trim();
-    const oldName = editing?.name;
-
-    await api({
-      action: isNew ? 'saveTeamLeader' : 'updateTeamLeader',
-      data: JSON.stringify(isNew ? { name: newName } : { id: editing.id, name: newName }),
-    });
-
-    if (!isNew && oldName && oldName !== newName) {
-      const clientsToUpdate = S.clients.filter(c => c.tl === oldName);
-      await Promise.all(
-        clientsToUpdate.map(c =>
-          api({ action: 'updateClient', data: JSON.stringify({ id: c.id, name: c.name, tl: newName }) })
-        )
-      );
-      await renameInDeals('tl', oldName, { tl: newName });
-
-      // Same person is often listed as both TL and Analyst — keep the two in sync
-      const linkedAnalyst = S.analysts.find(a => a.name === oldName);
-      if (linkedAnalyst) {
-        await api({ action: 'updateAnalyst', data: JSON.stringify({ id: linkedAnalyst.id, name: newName }) });
-        await renameInDeals('analyst', oldName, { analyst: newName });
-      }
-    }
-
-    setSaving(false);
-    setModal(false);
-    toast('Saved.', 'ok');
-    loadAll(false);
-  }
-
-  async function remove(t) {
-    const clientCount = S.clients.filter(c => c.tl === t.name).length;
-    let msg = `Remove team leader "${t.name}"?`;
-    if (clientCount > 0)
-      msg += `\n\n${clientCount} client(s) will lose their team leader assignment.`;
-    if (!confirm(msg)) return;
-    await api({ action: 'deleteTeamLeader', id: t.id });
-    toast('Team leader removed.', 'ok');
-    loadAll(false);
-  }
-
-  async function deleteSelected() {
-    const toDelete = S.teamLeaders.filter(t => selected.has(t.id));
-    const totalClients = toDelete.reduce((sum, t) =>
-      sum + S.clients.filter(c => c.tl === t.name).length, 0);
-    let msg = `Remove ${toDelete.length} team leader${toDelete.length !== 1 ? 's' : ''}?`;
-    if (totalClients > 0)
-      msg += `\n\n${totalClients} client(s) will lose their team leader assignment.`;
-    if (!confirm(msg)) return;
-
-    setDeleting(true);
-    await Promise.all(toDelete.map(t => api({ action: 'deleteTeamLeader', id: t.id })));
-    setDeleting(false);
-    setSelected(new Set());
-    toast(`${toDelete.length} team leader${toDelete.length !== 1 ? 's' : ''} removed.`, 'ok');
-    loadAll(false);
-  }
-
-  return (
-    <>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '.75rem', gap: '.75rem', flexWrap: 'wrap' }}>
-        <div className="search-bar" style={{ flex: 1, minWidth: 180, maxWidth: 320 }}>
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
-          <input type="text" placeholder="Search team leaders..." value={search} onChange={e => setSearch(e.target.value)} />
-        </div>
-        <button className="btn btn-sm btn-primary" onClick={openAdd}>Add team leader</button>
-      </div>
-
-      {selected.size > 0 && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: '.75rem', background: 'var(--bg3)', borderRadius: 8, padding: '8px 12px' }}>
-          <span style={{ fontSize: 13, color: 'var(--text2)', flex: 1 }}>{selected.size} selected</span>
-          <button className="btn btn-sm btn-danger" onClick={deleteSelected} disabled={deleting}>
-            {deleting ? 'Deleting...' : 'Delete selected'}
-          </button>
-          <button className="btn btn-sm" onClick={() => setSelected(new Set())} style={{ color: 'var(--text4)' }}>
-            Clear
-          </button>
-        </div>
-      )}
-
-      <div className="card" style={{ padding: 0 }}>
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th style={{ width: 36 }}>
-                  <input type="checkbox" checked={allSelected} onChange={toggleAll} />
-                </th>
-                <th>Name</th><th>Clients assigned</th><th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.length === 0 ? (
-                <tr><td colSpan={4} className="empty">No team leaders match.</td></tr>
-              ) : filtered.map(t => {
-                const clientCount = S.clients.filter(c => c.tl === t.name).length;
-                return (
-                  <tr key={t.id}>
-                    <td>
-                      <input type="checkbox" checked={selected.has(t.id)} onChange={() => toggleOne(t.id)} />
-                    </td>
-                    <td>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <div className="av" style={{ background: 'var(--ok-soft)', color: 'var(--ok)' }}>{ini(t.name)}</div>
-                        {t.name}
-                      </div>
-                    </td>
-                    <td style={{ color: 'var(--text3)', fontSize: 13 }}>
-                      {clientCount} client{clientCount !== 1 ? 's' : ''}
-                    </td>
-                    <td>
-                      <div className="ra">
-                        <button className="btn btn-sm" onClick={() => openEdit(t)}>Edit</button>
-                        <button className="btn btn-sm btn-danger" onClick={() => remove(t)}>Remove</button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      <Modal
-        open={modal}
-        onClose={() => setModal(false)}
-        title={editing ? 'Edit team leader' : 'Add team leader'}
-        footer={
-          <>
-            <button className="btn btn-primary" onClick={save} disabled={saving}>
-              {saving ? 'Saving...' : 'Save'}
-            </button>
-            <button className="btn" onClick={() => setModal(false)}>Cancel</button>
-          </>
-        }
-      >
-        <label>Name *</label>
-        <input value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Javier Barrios" />
-      </Modal>
-    </>
-  );
-}
-
-// ── Analysts Tab ─────────────────────────────────────
-function AnalystsTab() {
-  const { S, loadAll } = useData();
-  const [search, setSearch]     = useState('');
-  const [modal, setModal]       = useState(false);
-  const [editing, setEditing]   = useState(null);
-  const [name, setName]               = useState('');
-  const [saving, setSaving]           = useState(false);
-  const [selected, setSelected]       = useState(new Set());
-  const [deleting, setDeleting]       = useState(false);
-
-  const filtered = useMemo(() =>
-    S.analysts.filter(a =>
-      !search || (a.name || '').toLowerCase().includes(search.toLowerCase())
-    ), [S.analysts, search]);
-
-  const allSelected = filtered.length > 0 && filtered.every(a => selected.has(a.id));
-
-  function toggleAll() {
-    if (allSelected) {
-      setSelected(new Set());
-    } else {
-      setSelected(new Set(filtered.map(a => a.id)));
-    }
-  }
-
-  function toggleOne(id) {
-    setSelected(prev => {
-      const next = new Set(prev);
-      next.has(id) ? next.delete(id) : next.add(id);
-      return next;
-    });
-  }
-
-  function openAdd() { setEditing(null); setName(''); setModal(true); }
-  function openEdit(a) { setEditing(a); setName(a.name || ''); setModal(true); }
-
-  async function save() {
-    if (!name.trim()) { toast('Please enter a name.', 'err'); return; }
-    setSaving(true);
-    const isNew   = !editing;
-    const newName = name.trim();
-    const oldName = editing?.name;
-
-    await api({
-      action: isNew ? 'saveAnalyst' : 'updateAnalyst',
-      data: JSON.stringify(isNew ? { name: newName } : { id: editing.id, name: newName }),
-    });
-
-    if (!isNew && oldName && oldName !== newName) {
-      await renameInDeals('analyst', oldName, { analyst: newName });
-
-      // Same person is often listed as both Analyst and TL — keep the two in sync
-      const linkedTL = S.teamLeaders.find(t => t.name === oldName);
-      if (linkedTL) {
-        await api({ action: 'updateTeamLeader', data: JSON.stringify({ id: linkedTL.id, name: newName }) });
-        const clientsToUpdate = S.clients.filter(c => c.tl === oldName);
-        await Promise.all(
-          clientsToUpdate.map(c =>
-            api({ action: 'updateClient', data: JSON.stringify({ id: c.id, name: c.name, tl: newName }) })
-          )
-        );
-        await renameInDeals('tl', oldName, { tl: newName });
-      }
-    }
-
-    setSaving(false);
-    setModal(false);
-    toast('Saved.', 'ok');
-    loadAll(false);
-  }
-
-  async function remove(a) {
-    const dealCount = S.deals.filter(d => d.analyst === a.name).length;
-    let msg = `Remove analyst "${a.name}"?`;
-    if (dealCount > 0)
-      msg += `\n\nWARNING: This will also permanently delete ${dealCount} review${dealCount !== 1 ? 's' : ''} associated with this analyst. This cannot be undone.`;
-    if (!confirm(msg)) return;
-
-    const deleteOps = S.deals
-      .filter(d => d.analyst === a.name)
-      .map(d => api({ action: 'deleteDeal', id: d.id }));
-    await Promise.all(deleteOps);
-    await api({ action: 'deleteAnalyst', id: a.id });
-    toast(`Analyst and ${dealCount} review${dealCount !== 1 ? 's' : ''} removed.`, 'ok');
-    loadAll(false);
-  }
-
-  async function deleteSelected() {
-    const toDelete = S.analysts.filter(a => selected.has(a.id));
-    const totalDeals = toDelete.reduce((sum, a) =>
-      sum + S.deals.filter(d => d.analyst === a.name).length, 0);
-    let msg = `Remove ${toDelete.length} analyst${toDelete.length !== 1 ? 's' : ''}?`;
-    if (totalDeals > 0)
-      msg += `\n\nWARNING: This will also permanently delete ${totalDeals} review${totalDeals !== 1 ? 's' : ''} associated with these analysts. This cannot be undone.`;
-    if (!confirm(msg)) return;
-
-    setDeleting(true);
-    for (const a of toDelete) {
-      const dealOps = S.deals
-        .filter(d => d.analyst === a.name)
-        .map(d => api({ action: 'deleteDeal', id: d.id }));
-      await Promise.all(dealOps);
-      await api({ action: 'deleteAnalyst', id: a.id });
-    }
-    setDeleting(false);
-    setSelected(new Set());
-    toast(`${toDelete.length} analyst${toDelete.length !== 1 ? 's' : ''} and ${totalDeals} review${totalDeals !== 1 ? 's' : ''} removed.`, 'ok');
-    loadAll(false);
-  }
-
-  return (
-    <>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '.75rem', gap: '.75rem', flexWrap: 'wrap' }}>
-        <div className="search-bar" style={{ flex: 1, minWidth: 180, maxWidth: 320 }}>
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
-          <input type="text" placeholder="Search analysts..." value={search} onChange={e => setSearch(e.target.value)} />
-        </div>
-        <button className="btn btn-sm btn-primary" onClick={openAdd}>Add analyst</button>
-      </div>
-
-      {selected.size > 0 && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: '.75rem', background: 'var(--bg3)', borderRadius: 8, padding: '8px 12px' }}>
-          <span style={{ fontSize: 13, color: 'var(--text2)', flex: 1 }}>{selected.size} selected</span>
-          <button className="btn btn-sm btn-danger" onClick={deleteSelected} disabled={deleting}>
-            {deleting ? 'Deleting...' : 'Delete selected'}
-          </button>
-          <button className="btn btn-sm" onClick={() => setSelected(new Set())} style={{ color: 'var(--text4)' }}>
-            Clear
-          </button>
-        </div>
-      )}
-
-      <div className="card" style={{ padding: 0 }}>
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th style={{ width: 36 }}>
-                  <input type="checkbox" checked={allSelected} onChange={toggleAll} />
-                </th>
-                <th>Name</th><th>Reviews</th><th>Issues found</th><th>Issue rate</th><th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.length === 0 ? (
-                <tr><td colSpan={6} className="empty">No analysts match.</td></tr>
-              ) : filtered.map(a => {
-                const aDeals   = S.deals.filter(d => d.analyst === a.name);
-                const aIssues  = aDeals.filter(d => d.accStatus === 'Issue Found').length;
-                const rate     = aDeals.length ? Math.round(aIssues / aDeals.length * 100) : 0;
-                const barColor = rate < 20 ? 'var(--ok)' : rate < 50 ? 'var(--warn)' : 'var(--bad)';
-                return (
-                  <tr key={a.id}>
-                    <td>
-                      <input type="checkbox" checked={selected.has(a.id)} onChange={() => toggleOne(a.id)} />
-                    </td>
-                    <td>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <div className="av">{ini(a.name)}</div>{a.name}
-                      </div>
-                    </td>
-                    <td>{aDeals.length}</td>
-                    <td>{aIssues}</td>
-                    <td style={{ minWidth: 100 }}>
-                      {aDeals.length ? `${rate}%` : '—'}
-                      {aDeals.length > 0 && (
-                        <div className="pbar">
-                          <div className="pfill" style={{ width: `${rate}%`, background: barColor }} />
-                        </div>
-                      )}
-                    </td>
-                    <td>
-                      <div className="ra">
-                        <button className="btn btn-sm" onClick={() => openEdit(a)}>Edit</button>
-                        <button className="btn btn-sm btn-danger" onClick={() => remove(a)}>Remove</button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      <Modal
-        open={modal}
-        onClose={() => setModal(false)}
-        title={editing ? 'Edit analyst' : 'Add analyst'}
-        footer={
-          <>
-            <button className="btn btn-primary" onClick={save} disabled={saving}>
-              {saving ? 'Saving...' : 'Save'}
-            </button>
-            <button className="btn" onClick={() => setModal(false)}>Cancel</button>
-          </>
-        }
-      >
-        <label>Name *</label>
-        <input value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Jane Doe" />
+      <Modal open={!!confirm} onClose={() => !busy && setConfirm(null)} title={confirm ? `Remove ${confirm.items.length === 1 ? `“${confirm.items[0].name}”` : plural(confirm.items.length, cfg.noun.toLowerCase())}?` : ''}
+        footer={<><button className="btn btn-danger" onClick={runRemove} disabled={busy}>{busy ? 'Removing…' : 'Remove'}</button><button className="btn" onClick={() => setConfirm(null)} disabled={busy}>Cancel</button></>}>
+        {warning
+          ? <p className="tm-warn">{warning}</p>
+          : <p style={{ fontSize: 14, color: 'var(--text2)', lineHeight: 1.6 }}>This {cfg.noun.toLowerCase()} has no reviews, so nothing else is affected.</p>}
       </Modal>
     </>
   );
@@ -611,49 +161,137 @@ function AnalystsTab() {
 
 // ── Main Team Component ──────────────────────────────
 export default function TeamManagement() {
-  const { S } = useData();
+  const { S, loadAll } = useData();
   const [tab, setTab] = useState('clients');
 
-  const tabs = [
-    { id: 'clients',   label: 'Clients & leaders' },
-    { id: 'tl',        label: 'Team leaders' },
-    { id: 'analysts',  label: 'Analysts' },
-  ];
+  // Reviews and issues per client, team leader and analyst, counted once
+  const agg = useMemo(() => {
+    const m = { client: {}, tl: {}, analyst: {} };
+    for (const d of S.deals) {
+      for (const [k, key] of [['client', d.client], ['tl', d.tl], ['analyst', d.analyst]]) {
+        if (!key) continue;
+        const o = (m[k][key] ||= { total: 0, issues: 0 });
+        o.total++; if (d.accStatus === 'Issue Found') o.issues++;
+      }
+    }
+    return m;
+  }, [S.deals]);
+  const statsOf = (k, name) => {
+    const o = agg[k][name] || { total: 0, issues: 0 };
+    return { total: o.total, issues: o.issues, rate: o.total ? Math.round(o.issues / o.total * 100) : 0 };
+  };
 
-  const counts = [
-    { label: 'Clients',      value: S.clients.length },
-    { label: 'Team leaders', value: S.teamLeaders.length },
-    { label: 'Analysts',     value: S.analysts.length },
+  const cfgs = {
+    clients: {
+      kind: 'client', noun: 'Client', nounPlural: 'clients', placeholder: 'e.g. Nitro', searchPh: 'Search clients or leaders',
+      items: S.clients, needsTl: true, tlOptions: S.teamLeaders.map(t => t.name).sort(),
+      renameNote: 'Renaming also updates this client’s past reviews.',
+      stats: c => statsOf('client', c.name),
+      sub: c => c.tl ? <>Led by <b>{c.tl}</b></> : <span className="tm-flag">No team leader</span>,
+      extra: () => null,
+      async save(editing, newName, tl) {
+        const isNew = !editing;
+        await api({ action: isNew ? 'saveClient' : 'updateClient', data: JSON.stringify(isNew ? { name: newName, tl } : { id: editing.id, name: newName, tl }) });
+        if (!isNew) {
+          if (editing.name && editing.name !== newName) await renameInDeals('client', editing.name, { client: newName, tl });
+          if (editing.tl && editing.tl !== tl) await renameInDeals('client', newName, { tl });
+        }
+      },
+      warn(items) {
+        const n = items.reduce((s, c) => s + S.deals.filter(d => d.client === c.name).length, 0);
+        return n ? `This also permanently deletes ${plural(n, 'review')} for ${items.length === 1 ? 'this client' : 'these clients'}. This cannot be undone.` : '';
+      },
+      async removeOne(c) {
+        await Promise.all(S.deals.filter(d => d.client === c.name).map(d => api({ action: 'deleteDeal', id: d.id })));
+        await api({ action: 'deleteClient', id: c.id });
+      },
+    },
+    tl: {
+      kind: 'tl', noun: 'Team leader', nounPlural: 'team leaders', placeholder: 'e.g. Javier Barrios', searchPh: 'Search team leaders',
+      items: S.teamLeaders,
+      renameNote: 'Renaming also updates their clients and past reviews.',
+      stats: t => statsOf('tl', t.name),
+      sub: t => plural(S.clients.filter(c => c.tl === t.name).length, 'client'),
+      extra: t => {
+        const cl = S.clients.filter(c => c.tl === t.name);
+        return cl.length ? (
+          <div className="tm-chips">
+            {cl.slice(0, 3).map(c => <span key={c.id} className="ac-chip">{c.name}</span>)}
+            {cl.length > 3 && <span className="ac-chip" title={cl.slice(3).map(c => c.name).join(', ')}>+{cl.length - 3} more</span>}
+          </div>
+        ) : <div className="tm-chips"><span className="tm-flag">No clients assigned</span></div>;
+      },
+      async save(editing, newName) {
+        const isNew = !editing, oldName = editing?.name;
+        await api({ action: isNew ? 'saveTeamLeader' : 'updateTeamLeader', data: JSON.stringify(isNew ? { name: newName } : { id: editing.id, name: newName }) });
+        if (!isNew && oldName && oldName !== newName) {
+          await Promise.all(S.clients.filter(c => c.tl === oldName).map(c => api({ action: 'updateClient', data: JSON.stringify({ id: c.id, name: c.name, tl: newName }) })));
+          await renameInDeals('tl', oldName, { tl: newName });
+          // Same person is often listed as both TL and Analyst — keep the two in sync
+          const linked = S.analysts.find(a => a.name === oldName);
+          if (linked) {
+            await api({ action: 'updateAnalyst', data: JSON.stringify({ id: linked.id, name: newName }) });
+            await renameInDeals('analyst', oldName, { analyst: newName });
+          }
+        }
+      },
+      warn(items) {
+        const n = items.reduce((s, t) => s + S.clients.filter(c => c.tl === t.name).length, 0);
+        return n ? `${plural(n, 'client')} will lose their team leader assignment.` : '';
+      },
+      async removeOne(t) { await api({ action: 'deleteTeamLeader', id: t.id }); },
+    },
+    analysts: {
+      kind: 'analyst', noun: 'Analyst', nounPlural: 'analysts', placeholder: 'e.g. Jane Doe', searchPh: 'Search analysts',
+      items: S.analysts,
+      renameNote: 'Renaming also updates this analyst’s past reviews.',
+      stats: a => statsOf('analyst', a.name),
+      sub: a => statsOf('analyst', a.name).total ? `${plural(statsOf('analyst', a.name).issues, 'issue')} found` : 'No reviews yet',
+      extra: () => null,
+      async save(editing, newName) {
+        const isNew = !editing, oldName = editing?.name;
+        await api({ action: isNew ? 'saveAnalyst' : 'updateAnalyst', data: JSON.stringify(isNew ? { name: newName } : { id: editing.id, name: newName }) });
+        if (!isNew && oldName && oldName !== newName) {
+          await renameInDeals('analyst', oldName, { analyst: newName });
+          const linked = S.teamLeaders.find(t => t.name === oldName);
+          if (linked) {
+            await api({ action: 'updateTeamLeader', data: JSON.stringify({ id: linked.id, name: newName }) });
+            await Promise.all(S.clients.filter(c => c.tl === oldName).map(c => api({ action: 'updateClient', data: JSON.stringify({ id: c.id, name: c.name, tl: newName }) })));
+            await renameInDeals('tl', oldName, { tl: newName });
+          }
+        }
+      },
+      warn(items) {
+        const n = items.reduce((s, a) => s + S.deals.filter(d => d.analyst === a.name).length, 0);
+        return n ? `This also permanently deletes ${plural(n, 'review')} for ${items.length === 1 ? 'this analyst' : 'these analysts'}. This cannot be undone.` : '';
+      },
+      async removeOne(a) {
+        await Promise.all(S.deals.filter(d => d.analyst === a.name).map(d => api({ action: 'deleteDeal', id: d.id })));
+        await api({ action: 'deleteAnalyst', id: a.id });
+      },
+    },
+  };
+
+  const tabs = [
+    { id: 'clients',  label: 'Clients',      count: S.clients.length,     hint: 'Accounts and who leads them' },
+    { id: 'tl',       label: 'Team leaders', count: S.teamLeaders.length, hint: 'Who leads which clients' },
+    { id: 'analysts', label: 'Analysts',     count: S.analysts.length,    hint: 'The people being reviewed' },
   ];
 
   return (
     <>
-      <div className="sh" style={{ flexWrap: 'wrap', gap: '.75rem' }}>
-        <div className="stitle">Team management</div>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          {counts.map(c => (
-            <span key={c.label} style={{ fontSize: 12, color: 'var(--text4)', background: 'var(--bg5)', borderRadius: 20, padding: '3px 10px' }}>
-              {c.value} {c.label}
-            </span>
-          ))}
-        </div>
-      </div>
-
-      <div className="tabs">
+      <div className="tm-tabs" role="tablist" aria-label="Team lists">
         {tabs.map(t => (
-          <button
-            key={t.id}
-            className={`tab${tab === t.id ? ' active' : ''}`}
-            onClick={() => setTab(t.id)}
-          >
-            {t.label}
+          <button key={t.id} role="tab" aria-selected={tab === t.id} className={`tm-tab${tab === t.id ? ' on' : ''}`} onClick={() => setTab(t.id)}>
+            <span className="tm-tab-n"><CountUp value={t.count} /></span>
+            <span className="tm-tab-t">{t.label}</span>
+            <span className="tm-tab-h">{t.hint}</span>
           </button>
         ))}
       </div>
-
-      {tab === 'clients'  && <ClientsTab />}
-      {tab === 'tl'       && <TeamLeadersTab />}
-      {tab === 'analysts' && <AnalystsTab />}
+      <div key={tab} className="ac-pane">
+        <Roster cfg={cfgs[tab]} />
+      </div>
     </>
   );
 }

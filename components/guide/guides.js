@@ -76,7 +76,8 @@ export const GUIDES = {
     what: 'The lists behind every dropdown: clients, team leaders and analysts.',
     steps: [
       'Rename an analyst or client. Their past reviews update too, so history stays consistent.',
-      'Add a client and assign its team leader.',
+      'Add a client and assign its team leader. Press Enter to save.',
+      'Tick the box on a card to select several and delete them together.',
     ],
   },
   settings: {
