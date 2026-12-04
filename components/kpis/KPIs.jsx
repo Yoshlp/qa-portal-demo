@@ -581,11 +581,20 @@ function ReviewerKPIs({ weekOffset, setWeekOffset }) {
                     <div key={a.analyst} className={`kp-grid kp-row${isApproved ? ' exempt' : ''}`} style={{ gridTemplateColumns: cols }}>
                       <div className="kp-an">
                         <div className="kp-an-name">{a.analyst}</div>
-                        {a.weekTotal > 0 && (
-                          <div className="kp-chips sm">
-                            {a.allDates.map(d => <span key={d.date} className="kp-chip" title={`${d.count} review${d.count !== 1 ? 's' : ''} dated ${fmtShortDate(d.date)}`}>{fmtShortDate(d.date)} · {d.count}</span>)}
-                          </div>
-                        )}
+                        {a.weekTotal > 0 && (() => {
+                          const covered = new Set(a.days.map(d => d.dateStr));
+                          const extra = a.allDates.filter(d => !covered.has(d.date));
+                          return (
+                            <div className="kp-an-meta">
+                              {a.weekTotal} review{a.weekTotal !== 1 ? 's' : ''} this week
+                              {extra.length > 0 && (
+                                <span title="Reviews dated outside the days shown on the right">
+                                  {' · also '}{extra.map(d => `${fmtShortDate(d.date)} (${d.count})`).join(', ')}
+                                </span>
+                              )}
+                            </div>
+                          );
+                        })()}
                         {ex ? (
                           <div className="kp-ex-note wk">
                             <span title={ex.reason}>“{ex.reason}”</span>

@@ -688,3 +688,4 @@ body.dark .undo-bar button{background:rgba(0,0,0,.12)}
 @media (max-width:1000px){.kp-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.kp-split{grid-template-columns:1fr}.kp-days-met{display:none}}
 @media (prefers-reduced-motion:reduce){.kp-pane,.kp-tile,.kp-dots{animation:none!important}.kp-body{transition:none}}
 .kp-pane > div > .kp-week{margin-bottom:16px}
+.kp-an-meta{font-size:12.5px;color:var(--muted);margin-top:2px}.kp-an-meta span{color:var(--text5)}
