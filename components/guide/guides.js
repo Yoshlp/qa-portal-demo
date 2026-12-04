@@ -84,8 +84,8 @@ export const GUIDES = {
     title: 'Settings',
     what: 'Users and permissions, and the issue types reviewers can choose from.',
     steps: [
-      'Create a user, then sign in as that user to see what the role can access.',
-      'Add an issue type with a suggested impact. It appears in the review form right away.',
+      'Users: the three cards explain each role. Filter by role or search, then create a user and sign in as them to see what the role can access.',
+      'Issue types: add one with a suggested impact. It appears in the review form right away, and each one shows how many reviews use it.',
     ],
   },
 };
