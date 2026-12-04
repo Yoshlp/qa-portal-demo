@@ -30,7 +30,8 @@ export default function Chart({ build, deps = [], height = 240, label }) {
         existing.data.labels = cfg.data.labels;
         existing.data.datasets = cfg.data.datasets.map((ds, i) => Object.assign(existing.data.datasets[i] || {}, ds));
         existing.data.datasets.length = cfg.data.datasets.length;
-        existing.options.scales = cfg.options?.scales ?? existing.options.scales;
+        // Keep callbacks fresh so tooltips and hover handlers see the latest data
+        ['scales', 'plugins', 'onHover'].forEach(k => { if (cfg.options?.[k] !== undefined) existing.options[k] = cfg.options[k]; });
         existing.update();
         return;
       }
