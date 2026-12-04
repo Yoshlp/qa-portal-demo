@@ -4,7 +4,6 @@ import SearchableDropdown from '../ui/SearchableDropdown';
 import CountUp from '../ui/CountUp';
 import { useAuth } from '../../hooks/useAuth';
 import { localDateStr } from '../../lib/constants';
-import { toast } from '../ui/Toast';
 
 // Personal task list, saved in this browser for each signed-in user.
 const KEY = 'qa_todo_';
@@ -45,6 +44,8 @@ export default function ToDo() {
   const [leaving, setLeaving] = useState(null);   // id being removed (exit animation)
   const [editing, setEditing] = useState(null);   // { id, text }
   const [justAdded, setJustAdded] = useState(null);
+  const [undo, setUndo] = useState(null);
+  const undoTimer = useRef(null);
   const [lingering, setLingering] = useState([]); // just-completed ids kept in place briefly so the check animation shows
   const inputRef = useRef(null);
 
@@ -76,13 +77,22 @@ export default function ToDo() {
     setTasks(ts => ts.map(x => x.id === id ? { ...x, done: !x.done } : x));
   }
   function del(id) {
-    const removed = tasks.find(x => x.id === id);
+    const idx = tasks.findIndex(x => x.id === id);
+    const removed = tasks[idx];
     setLeaving(id);
     setTimeout(() => {
       setTasks(t => t.filter(x => x.id !== id));
       setLeaving(null);
-      toast(`Deleted “${removed.text.slice(0, 40)}${removed.text.length > 40 ? '…' : ''}”`, 'info');
+      clearTimeout(undoTimer.current);
+      setUndo({ task: removed, idx });
+      undoTimer.current = setTimeout(() => setUndo(null), 5000);
     }, 220);
+  }
+  function undoDelete() {
+    if (!undo) return;
+    setTasks(t => { const c = [...t]; c.splice(Math.min(undo.idx, c.length), 0, undo.task); return c; });
+    setJustAdded(undo.task.id); setTimeout(() => setJustAdded(null), 700);
+    clearTimeout(undoTimer.current); setUndo(null);
   }
   function saveEdit() {
     if (!editing) return;
@@ -92,11 +102,25 @@ export default function ToDo() {
   }
   const clearDone = () => setTasks(t => t.filter(x => !x.done));
 
+  useEffect(() => {
+    const onKey = e => {
+      if (e.key !== 'n' || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) return;
+      if (!inputRef.current?.offsetParent) return; // only when this page is visible
+      e.preventDefault(); inputRef.current.focus();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   const today = localDateStr(new Date());
   const open     = tasks.filter(t => !t.done);
   const overdue  = open.filter(t => t.due && t.due < today).length;
   const dueToday = open.filter(t => t.due === today).length;
   const doneN    = tasks.length - open.length;
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? 'Good morning' : hour < 19 ? 'Good afternoon' : 'Good evening';
+  const firstName = (currentUser?.name || 'there').split(' ')[0];
   const pct      = tasks.length ? Math.round((doneN / tasks.length) * 100) : 0;
 
   // Groups: overdue, today, upcoming, no date, completed
@@ -118,18 +142,29 @@ export default function ToDo() {
 
   return (
     <div className="todo">
-      {/* Stats */}
-      <div className="grid4 todo-stats" style={{ marginBottom: 16 }}>
-        <div className="metric todo-progress">
-          <div className="ring" style={{ '--p': pct }}><span>{pct}%</span></div>
+      {/* Hero */}
+      <div className="todo-hero">
+        <div className="todo-hero-top">
           <div>
-            <div className="metric-label" style={{ marginBottom: 2 }}>Completed</div>
-            <div className="metric-sub" style={{ marginTop: 0 }}>{doneN} of {tasks.length} tasks</div>
+            <div className="todo-date">{new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</div>
+            <h2 className="todo-hello">{greeting}, {firstName}</h2>
+            <p className="todo-sub">
+              {open.length === 0 ? (tasks.length ? 'Everything is done. Nice work.' : 'Nothing planned yet.')
+                : dueToday ? <>You have <b>{dueToday}</b> {dueToday === 1 ? 'task' : 'tasks'} due today{overdue ? <> and <b>{overdue}</b> overdue</> : ''}.</>
+                : overdue ? <><b>{overdue}</b> {overdue === 1 ? 'task is' : 'tasks are'} overdue.</>
+                : <><b>{open.length}</b> open, none due today.</>}
+            </p>
+          </div>
+          <div className="todo-hero-stats">
+            <div><b><CountUp value={open.length} /></b><span>Open</span></div>
+            <div><b><CountUp value={dueToday} /></b><span>Today</span></div>
+            <div className={overdue ? 'warn' : ''}><b><CountUp value={overdue} /></b><span>Overdue</span></div>
           </div>
         </div>
-        <div className="metric"><div className="metric-label">Open</div><div className="metric-val"><CountUp value={open.length} /></div></div>
-        <div className="metric"><div className="metric-label">Due today</div><div className="metric-val"><CountUp value={dueToday} /></div></div>
-        <div className="metric"><div className="metric-label">Overdue</div><div className="metric-val" style={{ color: overdue ? 'var(--bad)' : undefined }}><CountUp value={overdue} /></div></div>
+        <div className="todo-meter" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Tasks completed">
+          <div className="todo-meter-fill" style={{ width: `${pct}%` }} />
+        </div>
+        <div className="todo-meter-label"><span>{doneN} of {tasks.length} completed</span><span>{pct}%</span></div>
       </div>
 
       {/* Quick add */}
@@ -137,6 +172,7 @@ export default function ToDo() {
         <div className="todo-add-row">
           <input ref={inputRef} id="todo-text" aria-label="New task" value={text} onChange={e => setText(e.target.value)}
             onKeyDown={e => e.key === 'Enter' && add()} placeholder="Add a task, for example: review Kevin Park's cases from yesterday" />
+          <kbd className="todo-kbd" aria-hidden="true">N</kbd>
           <button className="btn btn-primary" onClick={add} disabled={!text.trim()}>Add task</button>
         </div>
         <div className={`todo-opts${text ? ' on' : ''}`}>
@@ -176,7 +212,7 @@ export default function ToDo() {
             {list.map(t => {
               const late = !t.done && t.due && t.due < today;
               return (
-                <div key={t.id} className={`todo-row${t.done ? ' done' : ''}${leaving === t.id ? ' leaving' : ''}${justAdded === t.id ? ' fresh' : ''}`}>
+                <div key={t.id} data-p={t.priority} className={`todo-row${t.done ? ' done' : ''}${leaving === t.id ? ' leaving' : ''}${justAdded === t.id ? ' fresh' : ''}`}>
                   <button type="button" role="checkbox" aria-checked={t.done} aria-label={`Mark "${t.text}" as done`} className={`todo-check${t.done ? ' on' : ''}`} onClick={() => toggle(t.id)}><Check /></button>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     {editing?.id === t.id ? (
@@ -198,7 +234,13 @@ export default function ToDo() {
           </div>
         </div>
       ))}
-      <style>{`@media (max-width: 900px){ .todo-stats{ grid-template-columns: repeat(2, 1fr) !important; } }`}</style>
+      {undo && (
+        <div className="undo-bar" role="status">
+          <span>Deleted “{undo.task.text.slice(0, 38)}{undo.task.text.length > 38 ? '…' : ''}”</span>
+          <button onClick={undoDelete}>Undo</button>
+        </div>
+      )}
+      <style>{`@media (max-width: 900px){ .todo-hero-top{ flex-direction: column; } }`}</style>
     </div>
   );
 }

@@ -544,3 +544,34 @@ body.dark .chip.on{color:#0B1311}
 .todo-empty-ico{width:44px;height:44px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:flex;align-items:center;justify-content:center;margin:0 auto 10px}
 .todo-empty-ico svg{width:20px;height:20px}
 @media (prefers-reduced-motion:reduce){.todo-row,.todo-check.on{animation:none!important}.todo-row{transition:none}}
+
+/* To do: hero, priority stripe, undo */
+.todo-hero{background:linear-gradient(135deg,#1B2E2A 0%,#24433B 100%);color:#E8F1EC;border-radius:16px;padding:24px 26px 18px;margin-bottom:16px;position:relative;overflow:hidden;animation:rise .4s both}
+.todo-hero::after{content:'';position:absolute;right:-60px;top:-80px;width:260px;height:260px;border-radius:50%;background:radial-gradient(circle,rgba(124,203,176,.28),transparent 70%);pointer-events:none}
+.todo-hero-top{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;flex-wrap:wrap;position:relative;z-index:1}
+.todo-date{font-size:12.5px;color:#9BC4B6;text-transform:uppercase;letter-spacing:.6px;font-weight:600}
+.todo-hello{font-size:26px;font-weight:600;letter-spacing:-.5px;color:#fff;margin:4px 0 4px}
+.todo-sub{font-size:14.5px;color:#B9D3C9}
+.todo-sub b{color:#fff}
+.todo-hero-stats{display:flex;gap:10px}
+.todo-hero-stats div{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:10px 18px;min-width:84px;text-align:center;backdrop-filter:blur(4px)}
+.todo-hero-stats b{display:block;font-size:24px;font-weight:600;color:#fff;line-height:1.1}
+.todo-hero-stats span{font-size:12px;color:#9BC4B6}
+.todo-hero-stats .warn b{color:#FFB4A0}
+.todo-meter{height:8px;border-radius:999px;background:rgba(255,255,255,.12);margin-top:20px;overflow:hidden;position:relative;z-index:1}
+.todo-meter-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,#7CCBB0,#B5E8D3);transition:width .6s cubic-bezier(.2,.8,.2,1)}
+.todo-meter-label{display:flex;justify-content:space-between;font-size:12.5px;color:#9BC4B6;margin-top:7px;position:relative;z-index:1}
+.todo-kbd{align-self:center;font-family:inherit;font-size:11.5px;color:var(--text4);background:var(--bg5);border:1px solid var(--line);border-radius:5px;padding:1px 7px;position:absolute;right:140px;pointer-events:none}
+.todo-add-row{position:relative}
+.todo-add-row input{padding-right:44px}
+.todo-add-row:focus-within .todo-kbd{opacity:0}
+.todo-row{position:relative;padding-left:20px}
+.todo-row::before{content:'';position:absolute;left:0;top:10px;bottom:10px;width:3px;border-radius:0 3px 3px 0;background:var(--line)}
+.todo-row[data-p=High]::before{background:var(--bad)}
+.todo-row[data-p=Medium]::before{background:var(--warn)}
+.todo-row[data-p=Low]::before{background:var(--ok)}
+.todo-row.done::before{background:var(--line)}
+.undo-bar{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:3000;display:flex;align-items:center;gap:16px;background:var(--ink);color:var(--surface);padding:11px 12px 11px 18px;border-radius:12px;font-size:14px;box-shadow:0 12px 32px -8px rgba(0,0,0,.4);animation:reveal .25s both}
+.undo-bar button{border:none;background:rgba(255,255,255,.16);color:inherit;font-family:inherit;font-weight:600;font-size:13px;border-radius:8px;padding:5px 12px;cursor:pointer}
+.undo-bar button:hover{background:rgba(255,255,255,.26)}
+body.dark .undo-bar button{background:rgba(0,0,0,.12)}
