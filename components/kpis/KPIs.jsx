@@ -9,7 +9,7 @@ import Modal from '../ui/Modal';
 import { toast } from '../ui/Toast';
 import { ini } from '../../lib/constants';
 import Chart from '../ui/Chart';
-import CountUp from '../ui/CountUp';
+import { Tile, Gauge } from '../ui/KpiTile';
 
 // Every analyst counts toward department coverage.
 function isQaAnalyst() {
@@ -103,21 +103,6 @@ function WeekNav({ weekOffset, setWeekOffset, monday, friday }) {
         <button className="icon-btn" aria-label="Next week" onClick={() => setWeekOffset(o => o + 1)} disabled={isCurrentWeek}><Chev dir="r" /></button>
       </div>
       {!isCurrentWeek && <button className="btn btn-sm kp-today" onClick={() => setWeekOffset(0)}>Back to this week</button>}
-    </div>
-  );
-}
-
-// Big number tile with an optional progress bar and a tone (ok / warn / bad)
-function Tile({ label, value, unit, sub, pct, tone }) {
-  return (
-    <div className={`kp-tile${tone ? ' ' + tone : ''}`}>
-      <div className="kp-tile-label">{label}</div>
-      <div className="kp-tile-val">
-        {typeof value === 'number' ? <CountUp value={value} /> : value}
-        {unit && <span className="kp-tile-unit">{unit}</span>}
-      </div>
-      {pct != null && <div className="kp-meter sm"><div style={{ width: `${Math.max(0, Math.min(100, pct))}%` }} /></div>}
-      {sub && <div className="kp-tile-sub">{sub}</div>}
     </div>
   );
 }
@@ -707,17 +692,6 @@ function AnalystKPIs({ weekOffset, setWeekOffset }) {
     if (Math.abs(diff) < 0.5) return null;
     return <span className={`kp-trend ${diff < 0 ? 'ok' : 'bad'}`} title="Compared with the previous week">{diff < 0 ? '▼' : '▲'}</span>;
   };
-
-  // A metric with a bar scaled to 150% of the target, so the tick shows where the target sits
-  const Gauge = ({ label, shown, value, target, unit = '', ok, trend }) => (
-    <div className="kp-g">
-      <div className="kp-g-top"><span>{label}</span><b className={value == null ? '' : ok ? 'ok' : 'bad'}>{shown}{value != null && unit}{trend}</b></div>
-      <div className="kp-g-bar">
-        {value != null && <div className={ok ? 'ok' : 'bad'} style={{ width: `${Math.min(100, (value / (target * 1.5)) * 100)}%` }} />}
-        <i title={`Target ${target}${unit}`} />
-      </div>
-    </div>
-  );
 
   return (
     <div>
