@@ -62,9 +62,9 @@ function shades(n, accent) {
   });
 }
 
-function calc(deals, analyst, from, to) {
+function calc(deals, match, from, to) {
   const rows = deals.filter(d => {
-    if (d.analyst !== analyst) return false;
+    if (!match(d)) return false;
     const day = String(d.date).slice(0, 10);
     return (!from || day >= from) && (!to || day <= to);
   });
@@ -84,7 +84,7 @@ function Dates({ value, onChange }) {
   function add() {
     const last = value[value.length - 1];
     let from = '';
-    if (last?.to) { const [y, m, d] = last.to.split('-').map(Number); const nx = new Date(y, m - 1, d + 1); from = localDateStr(nx); }
+    if (last?.to) { const [y, m, d] = last.to.split('-').map(Number); const nx = new Date(y, m - 1, d + 1); const t = new Date(); from = localDateStr(nx > t ? t : nx); }
     onChange([...value, ...withIds([{ from, to: localDateStr(new Date()) }])]);
   }
   return (
@@ -122,14 +122,18 @@ export default function Progress() {
     return { analysts: grp ? grp.analysts : [], compare: '4w', custom: withIds(windows('4w')), overrides: {} };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  const [kind, setKind]           = useState(initial.kind || 'analyst');   // what is being compared: analyst | group | tl
   const [analysts, setAnalysts]   = useState(initial.analysts || []);
+  const [groupIds, setGroupIds]   = useState(initial.groupIds || []);
+  const [tls, setTls]             = useState(initial.tls || []);
+  const [rankIdx, setRankIdx]     = useState(null);
   const [compare, setCompare]     = useState(initial.compare || '4w');
   const [custom, setCustom]       = useState(initial.custom);
   const [overrides, setOverrides] = useState(initial.overrides || {});
   const [naming, setNaming]       = useState(null);     // string while typing a group name
   const [confirmDel, setConfirmDel] = useState(null);   // group id awaiting a second click
 
-  useEffect(() => { try { localStorage.setItem(V2_KEY, JSON.stringify({ analysts, compare, custom, overrides })); } catch {} }, [analysts, compare, custom, overrides]);
+  useEffect(() => { try { localStorage.setItem(V2_KEY, JSON.stringify({ kind, analysts, groupIds, tls, compare, custom, overrides })); } catch {} }, [kind, analysts, groupIds, tls, compare, custom, overrides]);
   useEffect(() => { try { localStorage.setItem(PRESETS_KEY, JSON.stringify(presets)); } catch {} }, [presets]);
 
   const win = useMemo(() => windows(compare, custom), [compare, custom]);
@@ -156,13 +160,22 @@ export default function Progress() {
   }
 
   const n = win.length;
-  const rows = useMemo(() => analysts.map(name => {
-    const ws = overrides[name] || win;
-    const ps = ws.map((w, i) => ({ ...w, ...calc(S.deals, name, w.from, w.to), label: labelFor(ws.length, i, w) }));
+  const tlNames = useMemo(() => S.teamLeaders.map(t => t.name).filter(Boolean).sort(), [S.teamLeaders]);
+  // The things being compared: people, saved groups of people, or team leaders (all of their clients' reviews)
+  const entities = useMemo(() => {
+    if (kind === 'group') return presets.filter(p => groupIds.includes(p.id)).map(p => ({ key: `g${p.id}`, name: p.name, sub: `${p.analysts.length} analysts`, match: d => p.analysts.includes(d.analyst) }));
+    if (kind === 'tl') return tls.map(t => ({ key: `t${t}`, name: t, sub: 'Team leader', match: d => d.tl === t }));
+    return analysts.map(a => ({ key: a, name: a, sub: '', match: d => d.analyst === a }));
+  }, [kind, analysts, groupIds, tls, presets]);
+  const noun = kind === 'group' ? 'groups' : kind === 'tl' ? 'team leaders' : 'analysts';
+
+  const rows = useMemo(() => entities.map(e => {
+    const ws = overrides[e.key] || win;
+    const ps = ws.map((w, i) => ({ ...w, ...calc(S.deals, e.match, w.from, w.to), label: labelFor(ws.length, i, w) }));
     const withData = ps.filter(x => x.rate != null);
     const diff = withData.length >= 2 ? withData[withData.length - 1].rate - withData[0].rate : null;
-    return { name, ps, diff, own: !!overrides[name] };
-  }), [analysts, overrides, win, S.deals]);
+    return { key: e.key, name: e.name, sub: e.sub, ps, diff, own: !!overrides[e.key] };
+  }), [entities, overrides, win, S.deals]);
 
   const usable   = rows.filter(r => r.diff !== null);
   const improved = usable.filter(r => r.diff < 0).length;
@@ -176,19 +189,33 @@ export default function Progress() {
 
   const headline = !usable.length ? 'Not enough reviews to compare yet'
     : improved === usable.length ? (usable.length === 1 ? 'Coaching is working' : 'Everyone improved')
-    : improved > 0 ? `${improved} of ${usable.length} analysts improved`
+    : improved > 0 ? `${improved} of ${usable.length} ${noun} improved`
     : worse === usable.length ? 'Issue rates went up' : 'No clear change yet';
+
+  const ri = Math.min(rankIdx ?? n - 1, n - 1);
+  const ranking = useMemo(() => {
+    const val = r => r.ps[ri]?.rate;
+    const withRate = rows.filter(r => val(r) != null).sort((a, b) => val(a) - val(b));
+    return { withRate, without: rows.filter(r => val(r) == null), best: withRate.length ? val(withRate[0]) : null };
+  }, [rows, ri]);
 
   const verdict = r => r.diff === null ? ['Not enough data', 'b-gray'] : r.diff < 0 ? ['Improved', 'b-green'] : r.diff > 0 ? ['Got worse', 'b-red'] : ['No change', 'b-gray'];
   const words = d => d === null ? '' : d === 0 ? 'Same issue rate' : `${Math.abs(d)} point${Math.abs(d) !== 1 ? 's' : ''} ${d < 0 ? 'fewer' : 'more'} issues`;
 
-  const step1Done = analysts.length > 0;
+  const step1Done = entities.length > 0;
 
   return (
     <div className="prog">
       {/* 1 ── Who */}
       <div className="card pg-card">
-        <Step n="1" done={step1Done} title="Who do you want to compare?" sub="Add analysts one by one, or start from a saved group." />
+        <Step n="1" done={step1Done} title="Who do you want to compare?" sub="Compare people, saved groups or whole teams. They are all measured over the same periods." />
+        <div className="seg" role="group" aria-label="Compare">
+          {[['analyst', 'Analysts'], ['group', 'Groups'], ['tl', 'Team leaders']].map(([v, l]) => (
+            <button key={v} className={kind === v ? 'active' : ''} aria-pressed={kind === v} onClick={() => { setKind(v); setRankIdx(null); }}>{l}</button>
+          ))}
+        </div>
+        {kind === 'analyst' && (
+          <>
         {presets.length > 0 && (
           <div className="pg-groups" role="group" aria-label="Saved groups">
             <span className="pg-label">Saved groups</span>
@@ -227,6 +254,38 @@ export default function Progress() {
               </div>
             )
         )}
+                </>
+        )}
+        {kind === 'group' && (
+          presets.length === 0
+            ? <div className="pg-hint">You have no saved groups yet. Switch to <b>Analysts</b>, pick some people and choose <b>Save these as a group</b>. Then you can compare groups against each other here.</div>
+            : (
+              <div className="pg-groups" role="group" aria-label="Groups to compare">
+                {presets.map(p => {
+                  const on = groupIds.includes(p.id);
+                  return (
+                    <span key={p.id} className={`pg-group${on ? ' on' : ''}`}>
+                      <button onClick={() => setGroupIds(g => (on ? g.filter(x => x !== p.id) : [...g, p.id]))} aria-pressed={on}>{on && <span aria-hidden="true">✓</span>}{p.name}<i>{p.analysts.length}</i></button>
+                    </span>
+                  );
+                })}
+                <button className="btn btn-ghost btn-sm" onClick={() => setGroupIds(groupIds.length === presets.length ? [] : presets.map(p => p.id))}>{groupIds.length === presets.length ? 'Clear' : 'Select all'}</button>
+              </div>
+            )
+        )}
+        {kind === 'tl' && (
+          <div className="pg-groups" role="group" aria-label="Team leaders to compare">
+            {tlNames.map(t => {
+              const on = tls.includes(t);
+              return (
+                <span key={t} className={`pg-group${on ? ' on' : ''}`}>
+                  <button onClick={() => setTls(l => (on ? l.filter(x => x !== t) : [...l, t]))} aria-pressed={on}>{on && <span aria-hidden="true">✓</span>}{t}</button>
+                </span>
+              );
+            })}
+            <button className="btn btn-ghost btn-sm" onClick={() => setTls(tls.length === tlNames.length ? [] : tlNames)}>{tls.length === tlNames.length ? 'Clear' : 'Select all'}</button>
+          </div>
+        )}
       </div>
 
       {/* 2 ── When */}
@@ -253,8 +312,8 @@ export default function Progress() {
       {!step1Done ? (
         <div className="card pg-empty">
           <div className="todo-empty-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6" /></svg></div>
-          <div style={{ fontWeight: 600 }}>Pick at least one analyst to see their progress</div>
-          <div style={{ fontSize: 13.5, color: 'var(--muted)', marginTop: 2 }}>The result shows up here as soon as you add someone above.</div>
+          <div style={{ fontWeight: 600 }}>Pick what you want to compare to see the result</div>
+          <div style={{ fontSize: 13.5, color: 'var(--muted)', marginTop: 2 }}>The result shows up here as soon as you choose someone above.</div>
         </div>
       ) : (
         <>
@@ -295,7 +354,7 @@ export default function Progress() {
               <div className="kp-legend" style={{ justifyContent: 'flex-start', margin: '0 0 6px' }}>
                 {win.map((w, i) => <span key={i}><i className="pg-sw" data-i={i} style={{ background: shades(n, typeof window === 'undefined' ? '' : getComputedStyle(document.body).getPropertyValue('--accent').trim())[i] }} />{labelFor(n, i, w)}</span>)}
               </div>
-              <Chart height={260} label="Issue rate for each analyst in each period" deps={[rows, n]}
+              <Chart height={260} label="Issue rate for each item in each period" deps={[rows, n]}
                 build={p => {
                   const colors = shades(n, p.accent);
                   return {
@@ -309,6 +368,39 @@ export default function Progress() {
                     },
                   };
                 }} />
+            </div>
+          )}
+
+          {rows.length >= 2 && (
+            <div className="card pg-card">
+              <div className="pg-rank-head">
+                <div>
+                  <div className="card-title" style={{ marginBottom: 2 }}>Side by side</div>
+                  <div className="step-sub">Who has the lowest issue rate in <b>{labelFor(n, ri, win[ri])}</b>{win[ri] ? ` (${rangeShort(win[ri])})` : ''}.</div>
+                </div>
+                {n > 1 && (
+                  <div className="seg" role="group" aria-label="Period">
+                    {win.map((w, i) => <button key={i} className={ri === i ? 'active' : ''} aria-pressed={ri === i} onClick={() => setRankIdx(i)}>{labelFor(n, i, w)}</button>)}
+                  </div>
+                )}
+              </div>
+              <ol className="pg-rank">
+                {ranking.withRate.map((r, i) => {
+                  const d = r.ps[ri], gap = d.rate - ranking.best;
+                  return (
+                    <li key={r.key} style={{ '--d': `${Math.min(i, 10) * 35}ms` }}>
+                      <span className={`rank-badge rank-${i < 3 ? i + 1 : 'n'}`}>{i + 1}</span>
+                      <span className="pg-rank-name">{r.name}</span>
+                      <div className="kp-g-bar"><div className={i === 0 ? 'ok' : 'mute'} style={{ width: `${Math.min(100, d.rate * 2)}%` }} /></div>
+                      <b className="pg-rank-rate">{d.rate}%</b>
+                      <span className="pg-rank-meta">{d.total} reviews{gap > 0 ? ` · +${gap} pt${gap !== 1 ? 's' : ''} vs best` : i === 0 ? ' · best' : ''}</span>
+                    </li>
+                  );
+                })}
+                {ranking.without.map(r => (
+                  <li key={r.key} className="none"><span className="rank-badge rank-n">–</span><span className="pg-rank-name">{r.name}</span><span className="pg-rank-meta" style={{ gridColumn: '3 / -1' }}>No reviews in this period</span></li>
+                ))}
+              </ol>
             </div>
           )}
 
@@ -343,8 +435,8 @@ export default function Progress() {
                   </div>
                   {thin ? <div className="pg-warn">Based on few reviews in at least one period. Treat this result with caution.</div> : null}
                   {r.own
-                    ? <div className="pg-own reveal"><Dates value={overrides[r.name]} onChange={w => setOverrides(o => ({ ...o, [r.name]: w }))} /><button className="pg-link" onClick={() => setOverrides(o => { const c = { ...o }; delete c[r.name]; return c; })}>Use the shared periods</button></div>
-                    : <button className="pg-link" onClick={() => setOverrides(o => ({ ...o, [r.name]: withIds(win) }))}>Use different periods for {r.name.split(' ')[0]}</button>}
+                    ? <div className="pg-own reveal"><Dates value={overrides[r.key]} onChange={w => setOverrides(o => ({ ...o, [r.key]: w }))} /><button className="pg-link" onClick={() => setOverrides(o => { const c = { ...o }; delete c[r.key]; return c; })}>Use the shared periods</button></div>
+                    : <button className="pg-link" onClick={() => setOverrides(o => ({ ...o, [r.key]: withIds(win) }))}>Use different periods for {kind === 'analyst' ? r.name.split(' ')[0] : r.name}</button>}
                 </article>
               );
             })}

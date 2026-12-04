@@ -44,11 +44,11 @@ export const GUIDES = {
   },
   progress: {
     title: 'Progress',
-    what: 'Shows whether coaching worked by comparing each analyst’s issue rate across two or more periods.',
+    what: 'Shows whether coaching worked, and how analysts, groups or team leaders compare, using their issue rate across two or more periods.',
     steps: [
-      'Step 1: pick who to compare. Start from the saved example group, or add analysts one by one.',
+      'Step 1: pick who to compare: analysts, saved groups or team leaders. Start from the saved example group, or add people one by one.',
       'Step 2: choose the periods: a quick option, or Custom periods to add as many as you need.',
-      'Read the result below: each analyst shows Improved, No change or Got worse.',
+      'Read the result below: Improved, No change or Got worse for each one, and a Side by side ranking to compare them with each other.',
       'Save the analysts as a group to come back to them later.',
     ],
   },
