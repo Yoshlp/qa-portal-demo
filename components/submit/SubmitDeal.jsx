@@ -28,6 +28,25 @@ function emptyForm() {
 
 const norm = v => String(v || '').trim().replace(/^#/, '').toLowerCase();
 
+const TYPE_ICON = {
+  'Standard Review': <path d="M5 4h14v16H5zM9 9h6M9 13h6M9 17h3" />,
+  'Spot Check': <><circle cx="11" cy="11" r="6" /><path d="M20 20l-4.2-4.2" /></>,
+  'Escalation': <path d="M12 3l9 16H3zM12 10v4M12 17v.5" />,
+};
+const Icon = ({ name }) => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{TYPE_ICON[name] || TYPE_ICON['Standard Review']}</svg>
+);
+const Step = ({ n, done, title, sub }) => (
+  <div className="step-head">
+    <span className={`step-num${done ? ' done' : ''}`}>
+      {done
+        ? <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+        : n}
+    </span>
+    <div><div className="step-title">{title}</div>{sub && <div className="step-sub">{sub}</div>}</div>
+  </div>
+);
+
 export default function SubmitDeal({ editDeal, onDone, onNavigate }) {
   const { S, loadAll } = useData();
   const { currentUser } = useAuth();
@@ -80,6 +99,20 @@ export default function SubmitDeal({ editDeal, onDone, onNavigate }) {
     monday.setHours(0, 0, 0, 0);
     return S.deals.filter(d => d.submittedBy === currentUser?.name && new Date(d.createdAt) >= monday).length;
   }, [S.deals, currentUser]);
+
+  const isIssue = f.accStatus === 'Issue Found';
+  const checklist = [
+    ['Case reference', !!f.dealId.trim() && !duplicate],
+    ['Work date', !!f.date],
+    ['Client', !!f.client],
+    ['Analyst', !!f.analyst],
+    ['Result', !!f.accStatus],
+    ...(isIssue ? [['Issue type', !!f.accIssueType], ['Impact', !!f.accImpact], ['Notes', !!f.accDesc.trim()]] : []),
+  ];
+  const doneCount = checklist.filter(c => c[1]).length;
+  const progress = Math.round((doneCount / checklist.length) * 100);
+  const caseDone = checklist.slice(0, 4).every(c => c[1]);
+  const resultDone = checklist.slice(4).every(c => c[1]);
 
   function validate() {
     const e = {};
@@ -158,7 +191,7 @@ export default function SubmitDeal({ editDeal, onDone, onNavigate }) {
 
         {/* 1. The case */}
         <div className="card">
-          <div className="card-title">The case</div>
+          <Step n="1" done={caseDone} title="The case" sub="Which case you checked and who worked it." />
           <div className="grid2" style={{ gap: '16px 16px' }}>
             <div>
               <label htmlFor="f-ref">Case reference</label>
@@ -191,6 +224,7 @@ export default function SubmitDeal({ editDeal, onDone, onNavigate }) {
               const on = f.submissionType === t.name;
               return (
                 <button key={t.name} type="button" role="radio" aria-checked={on} className={`opt-card${on ? ' on' : ''}`} onClick={() => set('submissionType', t.name)}>
+                  <span className="opt-ico"><Icon name={t.name} /></span>
                   <div className="opt-title">{t.name}</div>
                   <div className="opt-desc">{t.desc}</div>
                 </button>
@@ -201,7 +235,7 @@ export default function SubmitDeal({ editDeal, onDone, onNavigate }) {
 
         {/* 2. The result */}
         <div className="card">
-          <div className="card-title">What you found</div>
+          <Step n="2" done={resultDone} title="What you found" sub="The result of your review." />
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }} role="radiogroup" aria-label="Result">
             {[['No Issues', 'No issues', 'The case was handled correctly.', 'var(--ok)', 'var(--ok-soft)'],
               ['Issue Found', 'Issue found', 'Something needs to be corrected.', 'var(--bad)', 'var(--bad-soft)']].map(([v, l, sub, c, bg]) => {
@@ -255,7 +289,8 @@ export default function SubmitDeal({ editDeal, onDone, onNavigate }) {
           )}
         </div>
 
-        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+        <div className="action-bar">
+          <span className="action-hint">{progress === 100 ? 'Ready to save' : `${checklist.length - doneCount} ${checklist.length - doneCount === 1 ? 'field' : 'fields'} left`}<kbd>⌘</kbd><kbd>↵</kbd></span>
           {isEdit
             ? <button className="btn" onClick={cancelEdit}>Cancel</button>
             : <button className="btn btn-ghost" onClick={() => { setF(emptyForm()); setErrors({}); }}>Clear form</button>}
@@ -266,7 +301,32 @@ export default function SubmitDeal({ editDeal, onDone, onNavigate }) {
       </div>
 
       {/* Side panel */}
-      <aside style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <aside className="submit-aside">
+        <div className="card sum-card" style={{ marginBottom: 0 }}>
+          <div className="sum-top">
+            <div className="ring" style={{ '--p': progress }}><span>{progress}%</span></div>
+            <div>
+              <div className="card-title" style={{ marginBottom: 2 }}>{isEdit ? 'Editing review' : 'New review'}</div>
+              <div className="step-sub">{progress === 100 ? 'All set. You can save.' : 'Fill in the steps to save.'}</div>
+            </div>
+          </div>
+          <ul className="checklist">
+            {checklist.map(([l, ok]) => (
+              <li key={l} className={ok ? 'ok' : ''}>
+                <span className="ck">{ok && <svg width="10" height="10" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg>}</span>
+                {l}
+              </li>
+            ))}
+          </ul>
+          {(f.dealId || f.analyst || f.client) && (
+            <div className="sum-live">
+              <div className="sum-ref">{f.dealId.trim().toUpperCase() || '—'}</div>
+              <div>{[f.analyst, f.client].filter(Boolean).join(' · ') || 'No analyst or client yet'}</div>
+              {isIssue && f.accImpact && <span className={`badge ${f.accImpact === 'High' ? 'b-red' : f.accImpact === 'Medium' ? 'b-amber' : 'b-gray'}`} style={{ marginTop: 6 }}>{f.accImpact} impact</span>}
+              {f.accStatus === 'No Issues' && <span className="badge b-green" style={{ marginTop: 6 }}>No issues</span>}
+            </div>
+          )}
+        </div>
         <div className="card" style={{ marginBottom: 0 }}>
           <div className="metric-label">Your reviews this week</div>
           <div className="metric-val"><CountUp value={weekCount} /></div>
