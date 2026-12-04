@@ -24,7 +24,7 @@ export default function Chart({ build, deps = [], height = 240, label }) {
       if (cancelled || !canvasRef.current) return;
       const p = applyDefaults(ChartJS);
       const cfg = build(p);
-      if (!cfg) return;
+      if (!cfg) { if (chartRef.current) { chartRef.current.destroy(); chartRef.current = null; } return; }
       const existing = chartRef.current;
       if (existing && builtTheme.current === themeTick && existing.config.type === cfg.type) {
         existing.data.labels = cfg.data.labels;

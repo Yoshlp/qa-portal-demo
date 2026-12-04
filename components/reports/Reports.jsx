@@ -286,7 +286,7 @@ export default function Reports() {
                   return (
                     <td key={j} className={(table.numeric || []).includes(j) ? 'num' : ''}
                       style={j === 0 ? { fontWeight: 500 } : (table.wide && j === r.length - 1) ? { maxWidth: 260, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: 'var(--muted)' } : undefined}>
-                      {c === '' ? <span style={{ color: 'var(--text5)' }}>—</span> : isRate ? <span className={`rep-chip ${tone(parseInt(c))}`}>{c}</span> : c}
+                      {c === '' ? <span style={{ color: 'var(--text5)' }}>—</span> : isRate && Number.isFinite(parseInt(c)) ? <span className={`rep-chip ${tone(parseInt(c))}`}>{c}</span> : c}
                     </td>
                   );
                 })}</tr>

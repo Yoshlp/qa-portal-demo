@@ -67,6 +67,7 @@ export default function DatePicker({ value = '', onChange, min, max, ariaLabel, 
   function onKey(e) {
     const f = parse(focus);
     const k = e.key;
+    if (months && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'].includes(k)) return;
     if (k === 'ArrowLeft') moveFocus(addDays(f, -1));
     else if (k === 'ArrowRight') moveFocus(addDays(f, 1));
     else if (k === 'ArrowUp') moveFocus(addDays(f, -7));
@@ -77,7 +78,7 @@ export default function DatePicker({ value = '', onChange, min, max, ariaLabel, 
     else if (k === 'End') moveFocus(addDays(f, 6 - ((f.getDay() + 6) % 7)));
     else if (k === 'Enter' || k === ' ') { if (e.target.closest('button') && !e.target.closest('.dp-day')) return; pick(focus); }
     else if (k === 'Escape') close();
-    else if (k === 'Tab') close(false);
+    else if (k === 'Tab') { btnRef.current?.focus(); close(false); return; }
     else return;
     e.preventDefault();
   }

@@ -16,9 +16,9 @@ A quality review portal for case-processing teams. Analysts work cases; reviewer
 
 | Account | Role | What to look at |
 |---|---|---|
-| `admin` | Administrator | Everything: dashboard, KPIs, reports, approvals, team and settings |
-| `sofia` | QA reviewer | Log a review and track your daily targets |
-| `viewer` | Team leader (read-only) | Review results and dispute a review you disagree with |
+| `admin` | Administrator | Everything: dashboard, KPIs, scorecard, progress, reports, approvals, team and settings |
+| `sofia` | QA reviewer | Log a review, find it on the dashboard and plan your tasks |
+| `viewer` | Team leader | Log a review, follow results and dispute a review you disagree with |
 
 All accounts use the password `demo123`. Other reviewers: `daniel`, `grace`.
 
@@ -31,10 +31,10 @@ Changes are saved in your own browser, so you can create, edit and delete freely
 | **Dashboard** | Cases reviewed, issue rate against the 20% target, high-impact issues and handling time, with period-over-period change. Weekly trend, issues by type, analysts and clients ranked by issue rate, and a searchable list of every reviewed case. |
 | **Log a review** | Case reference, client (team leader fills in automatically), analyst, review type, result, issue type with a suggested impact, and notes. Blocks duplicate reviews. |
 | **KPIs** | Reviewers: 3 reviews per analyst per day, with an exception workflow for PTO or outages. Analysts: issue rate and high-impact issues from QA reviews, plus **handling time and turnaround imported from the case management system**, shown together in a quality-versus-speed chart. |
-| **Scorecard & Progress** | Ranked analyst and team leader cards, and before/after comparisons to measure the effect of coaching. |
-| **Reports** | Five ready-made reports (team performance, issue breakdown, client quality, reviewer activity, full review log) with period presets, a live preview, and CSV or PDF download. |
-| **Activity & approvals** | Activity log, reviewer output, KPI exception requests and disputed reviews. |
-| **Team & Settings** | Clients, team leaders, analysts, users, roles and issue types. Renames update past reviews. |
+| **Scorecard & Progress** | Ranked analyst and team leader cards. Progress compares analysts, saved groups or team leaders over two or more periods, with before/after verdicts and a side-by-side ranking, to measure the effect of coaching. |
+| **Reports** | Five ready-made reports (team performance, issue breakdown, client quality, reviewer activity, full review log) built in three steps: pick a report, a period and filters, then preview with summary tiles and download as CSV or PDF. |
+| **Activity & approvals** | A searchable, filterable activity timeline, reviewer output, and cards for KPI exception requests and disputed reviews that admins approve or reject. |
+| **Team & Settings** | Clients, team leaders, analysts, users, roles and issue types, as searchable cards with stats. Renames update past reviews. |
 | **Review types** | Standard review (counts toward the daily target), spot check and escalation. |
 | **Light and dark mode** | Full theme support, responsive down to mobile. |
 
@@ -45,7 +45,7 @@ Changes are saved in your own browser, so you can create, edit and delete freely
 | ![Sign in](docs/screenshots/01-sign-in.png) | ![Welcome tour](docs/screenshots/02-welcome-tour.png) |
 | ![Log a review](docs/screenshots/04-log-a-review.png) | ![Analyst KPIs](docs/screenshots/05-analyst-kpis.png) |
 | ![Reports](docs/screenshots/06-reports.png) | ![Scorecard](docs/screenshots/07-scorecard.png) |
-| ![Dark mode](docs/screenshots/08-dark-mode.png) | |
+| ![Dark mode](docs/screenshots/08-dark-mode.png) | ![Progress](docs/screenshots/09-progress.png) |
 
 ## Tech stack
 

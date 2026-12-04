@@ -14,8 +14,8 @@ const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
 const ROLES = {
   admin:  { label: 'Admin',  about: 'Full access: manages users, team and issue types, and decides on requests.' },
-  user:   { label: 'User',   about: 'A reviewer. Logs reviews, edits and deletes their own, and tracks KPIs.' },
-  viewer: { label: 'Viewer', about: 'A team leader or client view. Sees results and can dispute a review.' },
+  user:   { label: 'User',   about: 'A reviewer. Logs reviews, and edits or deletes their own.' },
+  viewer: { label: 'Viewer', about: 'A team leader. Sees results, logs reviews and can dispute a review.' },
 };
 const IMPACTS = { High: 'bad', Medium: 'warn', Low: 'ok' };
 
@@ -255,8 +255,8 @@ function UsersList() {
     setSaving(true);
     const isNew = !editing;
     const payload = isNew
-      ? { name: name.trim(), username: username.trim(), password, role, department, canApproveExceptions: canApprove }
-      : { id: editing.id, name: name.trim(), username: username.trim(), password, role, department, canApproveExceptions: canApprove };
+      ? { name: name.trim(), username: username.trim(), password, role, department, canApproveExceptions: canApprove && role === 'admin' }
+      : { id: editing.id, name: name.trim(), username: username.trim(), password, role, department, canApproveExceptions: canApprove && role === 'admin' };
     const res = await api({ action: isNew ? 'saveUser' : 'updateUser', data: JSON.stringify(payload) });
     setSaving(false);
     if (res.success !== false) { setModal(false); toast('User saved.', 'ok'); loadAll(false); }
@@ -354,13 +354,13 @@ function UsersList() {
           <Seg label="Department" value={department} onChange={setDept} options={[['QA', 'QA'], ['Management', 'Management']]} />
         </>)}
 
-        <div className="st-perm">
+        {role === 'admin' && <div className="st-perm">
           <div>
             <b>Can approve KPI exceptions</b>
             <span>Receives exception requests and can approve or reject them. Needs the master password to turn on.</span>
           </div>
           <button type="button" role="switch" aria-checked={canApprove} aria-label="Can approve KPI exceptions" className={`st-switch${canApprove ? ' on' : ''}`} onClick={toggleApprove}><i /></button>
-        </div>
+        </div>}
       </Modal>
 
       <Modal open={pwModal} onClose={() => setPwModal(false)} title="Confirm your identity"

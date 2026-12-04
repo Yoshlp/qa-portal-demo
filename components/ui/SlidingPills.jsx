@@ -7,16 +7,19 @@ import { useEffect } from 'react';
 export default function SlidingPills() {
   useEffect(() => {
     const SEL = '.seg, .tabs';
+    // Only write when something really changed, so our own writes never re-trigger the observer
+    const cls = (box, c, on) => { if (box.classList.contains(c) !== on) box.classList.toggle(c, on); };
+    const setVar = (box, k, v) => { if (box.style.getPropertyValue(k) !== v) box.style.setProperty(k, v); };
     const sync = (box, animate) => {
       const el = box.querySelector(':scope > .active');
-      if (!el || !el.offsetWidth) { box.classList.remove('has-pill'); return; }
-      if (!animate) box.classList.add('no-anim');
-      box.style.setProperty('--pill-x', el.offsetLeft + 'px');
-      box.style.setProperty('--pill-y', el.offsetTop + 'px');
-      box.style.setProperty('--pill-w', el.offsetWidth + 'px');
-      box.style.setProperty('--pill-h', el.offsetHeight + 'px');
-      box.classList.add('has-pill');
-      if (!animate) requestAnimationFrame(() => requestAnimationFrame(() => box.classList.remove('no-anim')));
+      if (!el || !el.offsetWidth) { cls(box, 'has-pill', false); return; }
+      if (!animate) cls(box, 'no-anim', true);
+      setVar(box, '--pill-x', el.offsetLeft + 'px');
+      setVar(box, '--pill-y', el.offsetTop + 'px');
+      setVar(box, '--pill-w', el.offsetWidth + 'px');
+      setVar(box, '--pill-h', el.offsetHeight + 'px');
+      cls(box, 'has-pill', true);
+      if (!animate) requestAnimationFrame(() => requestAnimationFrame(() => cls(box, 'no-anim', false)));
     };
     const seen = new WeakSet();
     const all = () => document.querySelectorAll(SEL).forEach(b => {

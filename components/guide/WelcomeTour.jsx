@@ -2,7 +2,7 @@
 import Modal from '../ui/Modal';
 import { GUIDES, tourFor } from './guides';
 
-const ROLE_LABEL = { admin: 'administrator', user: 'QA reviewer', viewer: 'team leader (read-only)' };
+const ROLE_LABEL = { admin: 'administrator', user: 'QA reviewer', viewer: 'team leader' };
 
 // Welcome window shown after signing in (and from the "Tour" button).
 export default function WelcomeTour({ open, onClose, user, onNavigate }) {
