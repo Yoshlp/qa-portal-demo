@@ -19,8 +19,13 @@ const COMPARES = [
   ['4w', '4 weeks vs the 4 before'],
   ['8w', '8 weeks vs the 8 before'],
   ['month', 'This month vs last month'],
-  ['custom', 'Custom dates'],
+  ['3m', 'Last 3 months'],
+  ['custom', 'Custom periods'],
 ];
+let _id = 0;
+const withIds = list => list.map(w => ({ ...w, id: `${Date.now()}-${_id++}` }));
+// Two periods read as Before / After; more than two are numbered (or carry their own label, like a month name)
+const labelFor = (n, i, w) => w?.label || (n === 2 ? ['Before', 'After'][i] : `Period ${i + 1}`);
 
 function read(key, fallback) {
   try { const v = JSON.parse(localStorage.getItem(key) || 'null'); return v ?? fallback; } catch { return fallback; }
@@ -30,17 +35,31 @@ function windows(id, custom) {
   if (id === 'custom') return custom;
   const today = new Date();
   const iso = localDateStr;
-  if (id === 'month') {
-    return {
-      before: { from: iso(new Date(today.getFullYear(), today.getMonth() - 1, 1)), to: iso(new Date(today.getFullYear(), today.getMonth(), 0)) },
-      after:  { from: iso(new Date(today.getFullYear(), today.getMonth(), 1)), to: iso(today) },
-    };
+  const monthName = d => d.toLocaleDateString('en-US', { month: 'short' });
+  if (id === 'month' || id === '3m') {
+    const count = id === 'month' ? 2 : 3;
+    return Array.from({ length: count }, (_, k) => {
+      const back = count - 1 - k;
+      const start = new Date(today.getFullYear(), today.getMonth() - back, 1);
+      const end = back === 0 ? today : new Date(today.getFullYear(), today.getMonth() - back + 1, 0);
+      return { from: iso(start), to: iso(end), ...(id === '3m' ? { label: monthName(start) } : {}) };
+    });
   }
   const days = id === '4w' ? 28 : 56;
   const aFrom = new Date(today); aFrom.setDate(today.getDate() - (days - 1));
   const bTo = new Date(aFrom); bTo.setDate(aFrom.getDate() - 1);
   const bFrom = new Date(bTo); bFrom.setDate(bTo.getDate() - (days - 1));
-  return { before: { from: iso(bFrom), to: iso(bTo) }, after: { from: iso(aFrom), to: iso(today) } };
+  return [{ from: iso(bFrom), to: iso(bTo) }, { from: iso(aFrom), to: iso(today) }];
+}
+
+const hexToRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+// Shades from light to the accent colour, so later periods read as stronger
+function shades(n, accent) {
+  const from = hexToRgb('#B9D3C9'), to = hexToRgb(/^#[0-9a-f]{6}$/i.test(accent) ? accent : '#1F6B57');
+  return Array.from({ length: n }, (_, i) => {
+    const t = n === 1 ? 1 : i / (n - 1);
+    return '#' + from.map((c, k) => Math.round(c + (to[k] - c) * t).toString(16).padStart(2, '0')).join('');
+  });
 }
 
 function calc(deals, analyst, from, to) {
@@ -60,16 +79,26 @@ const rangeShort = w => (w.from || w.to) ? `${w.from ? short(w.from) : 'start'} 
 const sameSet = (a, b) => a.length === b.length && a.every(x => b.includes(x));
 
 function Dates({ value, onChange }) {
+  const n = value.length;
+  const set = (i, patch) => onChange(value.map((w, k) => (k === i ? { ...w, ...patch } : w)));
+  function add() {
+    const last = value[value.length - 1];
+    let from = '';
+    if (last?.to) { const [y, m, d] = last.to.split('-').map(Number); const nx = new Date(y, m - 1, d + 1); from = localDateStr(nx); }
+    onChange([...value, ...withIds([{ from, to: localDateStr(new Date()) }])]);
+  }
   return (
-    <div className="pg-dates">
-      {[['before', 'Before', 'b'], ['after', 'After', 'a']].map(([k, label, tone]) => (
-        <div key={k} className={`pg-range ${tone}`}>
-          <span className="pg-range-tag">{label}</span>
-          <input type="date" aria-label={`${label}: from`} value={value[k].from} max={value[k].to || undefined} onChange={e => onChange({ ...value, [k]: { ...value[k], from: e.target.value } })} />
+    <div className="pg-dates col">
+      {value.map((w, i) => (
+        <div key={w.id || i} className={`pg-range ${i === n - 1 ? 'a' : 'b'}`}>
+          <span className="pg-range-tag">{labelFor(n, i, w)}</span>
+          <input type="date" aria-label={`${labelFor(n, i, w)}: from`} value={w.from} max={w.to || undefined} onChange={e => set(i, { from: e.target.value })} />
           <span className="pg-to">to</span>
-          <input type="date" aria-label={`${label}: to`} value={value[k].to} min={value[k].from || undefined} onChange={e => onChange({ ...value, [k]: { ...value[k], to: e.target.value } })} />
+          <input type="date" aria-label={`${labelFor(n, i, w)}: to`} value={w.to} min={w.from || undefined} onChange={e => set(i, { to: e.target.value })} />
+          {n > 2 && <button className="pg-rm" onClick={() => onChange(value.filter((_, k) => k !== i))} aria-label={`Remove ${labelFor(n, i, w)}`} title="Remove period">×</button>}
         </div>
       ))}
+      <button className="btn btn-sm" onClick={add} disabled={n >= 8}>+ Add period</button>
     </div>
   );
 }
@@ -81,16 +110,21 @@ export default function Progress() {
   const [presets, setPresets] = useState(() => read(PRESETS_KEY, []));
   const initial = useMemo(() => {
     const v2 = typeof window !== 'undefined' ? read(V2_KEY, null) : null;
-    if (v2) return v2;
+    if (v2) {
+      const fix = x => Array.isArray(x) ? withIds(x) : (x?.before ? withIds([x.before, x.after]) : null);
+      const overrides = {};
+      Object.entries(v2.overrides || {}).forEach(([k, val]) => { const f = fix(val); if (f) overrides[k] = f; });
+      return { ...v2, custom: fix(v2.custom) || withIds(windows('4w')), overrides };
+    }
     // First visit with the new layout: carry over the group from the old one, if any
     const old = typeof window !== 'undefined' ? read(OLD_KEY, null) : null;
     const grp = read(PRESETS_KEY, []).find(p => p.id === old?.activePresetId);
-    return { analysts: grp ? grp.analysts : [], compare: '4w', custom: windows('4w'), overrides: {} };
+    return { analysts: grp ? grp.analysts : [], compare: '4w', custom: withIds(windows('4w')), overrides: {} };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const [analysts, setAnalysts]   = useState(initial.analysts || []);
   const [compare, setCompare]     = useState(initial.compare || '4w');
-  const [custom, setCustom]       = useState(initial.custom || windows('4w'));
+  const [custom, setCustom]       = useState(initial.custom);
   const [overrides, setOverrides] = useState(initial.overrides || {});
   const [naming, setNaming]       = useState(null);     // string while typing a group name
   const [confirmDel, setConfirmDel] = useState(null);   // group id awaiting a second click
@@ -103,7 +137,7 @@ export default function Progress() {
   const activeGroup = presets.find(p => sameSet(p.analysts, analysts));
 
   function pickCompare(id) {
-    if (id === 'custom' && compare !== 'custom') setCustom(windows(compare));   // start from what was showing
+    if (id === 'custom' && compare !== 'custom') setCustom(withIds(windows(compare)));   // start from what was showing
     setCompare(id);
   }
   const addAnalyst = n => n && setAnalysts(a => (a.includes(n) ? a : [...a, n]));
@@ -121,23 +155,24 @@ export default function Progress() {
     setPresets(list => list.filter(x => x.id !== p.id)); setConfirmDel(null);
   }
 
+  const n = win.length;
   const rows = useMemo(() => analysts.map(name => {
-    const w = overrides[name] || win;
-    const b = calc(S.deals, name, w.before.from, w.before.to);
-    const a = calc(S.deals, name, w.after.from, w.after.to);
-    const diff = a.rate != null && b.rate != null ? a.rate - b.rate : null;
-    return { name, w, b, a, diff, own: !!overrides[name] };
+    const ws = overrides[name] || win;
+    const ps = ws.map((w, i) => ({ ...w, ...calc(S.deals, name, w.from, w.to), label: labelFor(ws.length, i, w) }));
+    const withData = ps.filter(x => x.rate != null);
+    const diff = withData.length >= 2 ? withData[withData.length - 1].rate - withData[0].rate : null;
+    return { name, ps, diff, own: !!overrides[name] };
   }), [analysts, overrides, win, S.deals]);
 
   const usable   = rows.filter(r => r.diff !== null);
   const improved = usable.filter(r => r.diff < 0).length;
   const worse    = usable.filter(r => r.diff > 0).length;
-  const team = useMemo(() => {
-    const sum = k => rows.reduce((s, r) => ({ t: s.t + r[k].total, i: s.i + r[k].issues }), { t: 0, i: 0 });
-    const b = sum('b'), a = sum('a');
-    return { before: b.t ? Math.round((b.i / b.t) * 100) : null, after: a.t ? Math.round((a.i / a.t) * 100) : null };
-  }, [rows]);
-  const teamDiff = team.before != null && team.after != null ? team.after - team.before : null;
+  const teamSeries = useMemo(() => Array.from({ length: n }, (_, i) => {
+    const sum = rows.reduce((t, r) => (r.ps[i] ? { t: t.t + r.ps[i].total, i: t.i + r.ps[i].issues } : t), { t: 0, i: 0 });
+    return sum.t ? Math.round((sum.i / sum.t) * 100) : null;
+  }), [rows, n]);
+  const teamKnown = teamSeries.filter(x => x != null);
+  const teamDiff = teamKnown.length >= 2 ? teamKnown[teamKnown.length - 1] - teamKnown[0] : null;
 
   const headline = !usable.length ? 'Not enough reviews to compare yet'
     : improved === usable.length ? (usable.length === 1 ? 'Coaching is working' : 'Everyone improved')
@@ -196,7 +231,7 @@ export default function Progress() {
 
       {/* 2 ── When */}
       <div className="card pg-card">
-        <Step n="2" done={step1Done} title="What do you want to compare?" sub="We compare the issue rate before and after. Pick the two periods." />
+        <Step n="2" done={step1Done} title="What do you want to compare?" sub="We compare the issue rate across periods. Use a quick option, or build your own with as many periods as you need." />
         <div className="seg" role="group" aria-label="Compare">
           {COMPARES.map(([v, l]) => <button key={v} className={compare === v ? 'active' : ''} aria-pressed={compare === v} onClick={() => pickCompare(v)}>{l}</button>)}
         </div>
@@ -204,9 +239,12 @@ export default function Progress() {
           ? <Dates value={custom} onChange={setCustom} />
           : (
             <div className="pg-dates read">
-              <span className="pg-range b"><span className="pg-range-tag">Before</span>{range(win.before)}</span>
-              <svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>
-              <span className="pg-range a"><span className="pg-range-tag">After</span>{range(win.after)}</span>
+              {win.map((w, i) => (
+                <span key={i} className="pg-seq">
+                  {i > 0 && <svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>}
+                  <span className={`pg-range ${i === n - 1 ? 'a' : 'b'}`}><span className="pg-range-tag">{labelFor(n, i, w)}</span>{range(w)}</span>
+                </span>
+              ))}
             </div>
           )}
       </div>
@@ -224,10 +262,10 @@ export default function Progress() {
             <div className="pg-hero-main">
               <div className="todo-date">Result</div>
               <h2 className="todo-hello">{headline}</h2>
-              {team.before != null && team.after != null && (
+              {teamKnown.length >= 2 && (
                 <p className="todo-sub">
-                  Team issue rate went from <b>{team.before}%</b> to <b>{team.after}%</b>
-                  {teamDiff !== 0 && <> ({Math.abs(teamDiff)} point{Math.abs(teamDiff) !== 1 ? 's' : ''} {teamDiff < 0 ? 'lower' : 'higher'})</>}.
+                  Team issue rate: <b>{teamSeries.map(x => (x == null ? '—' : `${x}%`)).join(' → ')}</b>
+                  {teamDiff !== 0 && <> ({Math.abs(teamDiff)} point{Math.abs(teamDiff) !== 1 ? 's' : ''} {teamDiff < 0 ? 'lower' : 'higher'} overall)</>}.
                 </p>
               )}
             </div>
@@ -251,53 +289,62 @@ export default function Progress() {
             </div>
           </div>
 
-          {rows.some(r => r.b.total || r.a.total) && (
+          {rows.some(r => r.ps.some(x => x.total)) && (
             <div className="card pg-card">
-              <div className="card-title">Issue rate, before and after</div>
+              <div className="card-title">Issue rate by period</div>
               <div className="kp-legend" style={{ justifyContent: 'flex-start', margin: '0 0 6px' }}>
-                <span><i style={{ background: '#8DB5A6' }} />Before</span>
-                <span><i style={{ background: 'var(--accent)' }} />After</span>
+                {win.map((w, i) => <span key={i}><i className="pg-sw" data-i={i} style={{ background: shades(n, typeof window === 'undefined' ? '' : getComputedStyle(document.body).getPropertyValue('--accent').trim())[i] }} />{labelFor(n, i, w)}</span>)}
               </div>
-              <Chart height={260} label="Issue rate before and after for each analyst" deps={[rows]}
-                build={p => ({
-                  type: 'bar',
-                  data: { labels: rows.map(r => r.name), datasets: [
-                    { label: 'Before', data: rows.map(r => r.b.rate), backgroundColor: p.sage, borderRadius: 6, maxBarThickness: 38 },
-                    { label: 'After',  data: rows.map(r => r.a.rate), backgroundColor: p.accent, borderRadius: 6, maxBarThickness: 38 },
-                  ] },
-                  options: {
-                    plugins: { tooltip: { callbacks: { label: c => { const r = rows[c.dataIndex]; const d = c.dataset.label === 'Before' ? r.b : r.a; return ` ${c.dataset.label}: ${c.raw == null ? 'no reviews' : c.raw + '%'} (${d.total} reviews)`; } } } },
-                    scales: { x: AXIS, y: yAxis({ suggestedMax: 40, ticks: { callback: v => v + '%', padding: 8 } }) },
-                  },
-                })} />
+              <Chart height={260} label="Issue rate for each analyst in each period" deps={[rows, n]}
+                build={p => {
+                  const colors = shades(n, p.accent);
+                  return {
+                    type: 'bar',
+                    data: { labels: rows.map(r => r.name), datasets: win.map((w, i) => ({
+                      label: labelFor(n, i, w), data: rows.map(r => r.ps[i]?.rate ?? null), backgroundColor: colors[i], borderRadius: 6, maxBarThickness: 34,
+                    })) },
+                    options: {
+                      plugins: { tooltip: { callbacks: { label: c => { const d = rows[c.dataIndex].ps[c.datasetIndex]; return ` ${c.dataset.label}: ${c.raw == null ? 'no reviews' : c.raw + '%'} (${d?.total ?? 0} reviews)`; } } } },
+                      scales: { x: AXIS, y: yAxis({ suggestedMax: 40, ticks: { callback: v => v + '%', padding: 8 } }) },
+                    },
+                  };
+                }} />
             </div>
           )}
 
-          <div className="pg-cards">
+          <div className="pg-cards" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${n > 3 ? 640 : n > 2 ? 520 : 380}px, 1fr))` }}>
             {rows.map((r, i) => {
               const [vText, vCls] = verdict(r);
-              const thin = (r.b.total && r.b.total < MIN_REVIEWS) || (r.a.total && r.a.total < MIN_REVIEWS);
+              const thin = r.ps.some(x => x.total && x.total < MIN_REVIEWS);
+              const rates = r.ps.filter(x => x.rate != null).map(x => `${x.rate}%`).join(' → ');
               return (
                 <article key={r.name} className={`pg-acard ${r.diff === null ? 'none' : r.diff < 0 ? 'good' : r.diff > 0 ? 'bad' : 'same'}`} style={{ '--d': `${Math.min(i, 8) * 40}ms` }}>
                   <header>
                     <div className="av">{ini(r.name)}</div>
-                    <div className="kp-acard-id"><div className="kp-acard-name">{r.name}</div><div className="kp-acard-sub">{words(r.diff) || 'Waiting for reviews in both periods'}</div></div>
+                    <div className="kp-acard-id"><div className="kp-acard-name">{r.name}</div><div className="kp-acard-sub">{r.diff === null ? 'Waiting for reviews in at least two periods' : `${words(r.diff)} overall${r.ps.length > 2 ? ` · ${rates}` : ''}`}</div></div>
                     <span className={`badge ${vCls}`}>{vText}</span>
                   </header>
-                  <div className="pg-vs">
-                    {[['Before', r.b, r.w.before, 'b'], ['After', r.a, r.w.after, 'a']].map(([label, d, w, tone], k) => (
-                      <div key={label} className={`pg-side ${tone}`}>
-                        <div className="pg-side-tag">{label}<span>{rangeShort(w)}</span></div>
-                        <div className="pg-rate">{d.rate != null ? <><CountUp value={d.rate} />%</> : '—'}</div>
-                        <div className="kp-g-bar"><div className={tone === 'a' ? 'ok' : 'mute'} style={{ width: `${d.rate != null ? Math.min(100, d.rate * 2) : 0}%` }} /></div>
-                        <div className="pg-meta">{d.total} review{d.total !== 1 ? 's' : ''} · {d.issues} issue{d.issues !== 1 ? 's' : ''} · {d.high} high impact</div>
-                      </div>
-                    ))}
+                  <div className="pg-vs" style={{ gridTemplateColumns: `repeat(${r.ps.length}, minmax(0, 1fr))` }}>
+                    {r.ps.map((d, k) => {
+                      const prev = r.ps.slice(0, k).reverse().find(x => x.rate != null);
+                      const step = d.rate != null && prev ? d.rate - prev.rate : null;
+                      const last = k === r.ps.length - 1;
+                      return (
+                        <div key={k} className={`pg-side ${last ? 'a' : 'b'}`}>
+                          <div className="pg-side-tag">{d.label}<span>{rangeShort(d)}</span></div>
+                          <div className="pg-rate">{d.rate != null ? <><CountUp value={d.rate} />%</> : '—'}
+                            {step != null && step !== 0 && <em className={step < 0 ? 'ok' : 'bad'} title="Change from the previous period">{step < 0 ? '▼' : '▲'}{Math.abs(step)}</em>}
+                          </div>
+                          <div className="kp-g-bar"><div className={last ? 'ok' : 'mute'} style={{ width: `${d.rate != null ? Math.min(100, d.rate * 2) : 0}%` }} /></div>
+                          <div className="pg-meta">{d.total} review{d.total !== 1 ? 's' : ''} · {d.issues} issue{d.issues !== 1 ? 's' : ''} · {d.high} high impact</div>
+                        </div>
+                      );
+                    })}
                   </div>
-                  {thin ? <div className="pg-warn">Based on few reviews. Treat this result with caution.</div> : null}
+                  {thin ? <div className="pg-warn">Based on few reviews in at least one period. Treat this result with caution.</div> : null}
                   {r.own
-                    ? <div className="pg-own reveal"><Dates value={r.w} onChange={w => setOverrides(o => ({ ...o, [r.name]: w }))} /><button className="pg-link" onClick={() => setOverrides(o => { const c = { ...o }; delete c[r.name]; return c; })}>Use the shared dates</button></div>
-                    : <button className="pg-link" onClick={() => setOverrides(o => ({ ...o, [r.name]: { before: { ...win.before }, after: { ...win.after } } }))}>Use different dates for {r.name.split(' ')[0]}</button>}
+                    ? <div className="pg-own reveal"><Dates value={overrides[r.name]} onChange={w => setOverrides(o => ({ ...o, [r.name]: w }))} /><button className="pg-link" onClick={() => setOverrides(o => { const c = { ...o }; delete c[r.name]; return c; })}>Use the shared periods</button></div>
+                    : <button className="pg-link" onClick={() => setOverrides(o => ({ ...o, [r.name]: withIds(win) }))}>Use different periods for {r.name.split(' ')[0]}</button>}
                 </article>
               );
             })}

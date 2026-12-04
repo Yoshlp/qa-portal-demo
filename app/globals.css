@@ -809,3 +809,12 @@ body.dark .pg-range.a .pg-range-tag{color:#0B1311}
 .pg-who-chip{display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:4px 12px;font-size:13.5px;color:#fff}
 .pg-who-chip b{font-weight:600;font-size:12.5px;color:#7CCBB0}
 .pg-who-row.bad .pg-who-chip b{color:#FFB4A0}
+.pg-dates.col{flex-direction:column;align-items:flex-start;gap:8px}
+.pg-seq{display:inline-flex;align-items:center;gap:12px}
+.pg-dates.read{row-gap:10px}
+.pg-rm{width:24px;height:24px;border-radius:50%;border:none;background:transparent;color:var(--muted);cursor:pointer;font-size:16px;line-height:1;padding:0}
+.pg-rm:hover{background:var(--bad-soft);color:var(--bad)}
+.pg-rate em{font-style:normal;font-size:12px;font-weight:600;margin-left:8px;letter-spacing:0}
+.pg-rate em.ok{color:var(--ok)}.pg-rate em.bad{color:var(--bad)}
+.pg-side-tag span{display:block}
+.pg-range.b .pg-range-tag{background:var(--bg5);color:var(--muted)}
