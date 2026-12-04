@@ -9,6 +9,7 @@ import { getActivityLog, clearLog } from '../../lib/activity';
 import { Tile } from '../ui/KpiTile';
 import SearchableDropdown from '../ui/SearchableDropdown';
 import { toast } from '../ui/Toast';
+import DatePicker from '../ui/DatePicker';
 import Modal from '../ui/Modal';
 
 // ── Shared helpers ────────────────────────────────────
@@ -194,8 +195,8 @@ function UserDataTab() {
   return (
     <div>
       <div className="card" style={{ padding: 14, display: 'flex', gap: 12, alignItems: 'flex-end', flexWrap: 'wrap' }}>
-        <div><label htmlFor="ud-from" style={{ marginTop: 0 }}>From</label><input id="ud-from" type="date" value={from} onChange={e => setFrom(e.target.value)} style={{ width: 170 }} /></div>
-        <div><label htmlFor="ud-to" style={{ marginTop: 0 }}>To</label><input id="ud-to" type="date" value={to} onChange={e => setTo(e.target.value)} style={{ width: 170 }} /></div>
+        <div><label htmlFor="ud-from" style={{ marginTop: 0 }}>From</label><DatePicker id="ud-from" ariaLabel="From" clearable placeholder="Any date" value={from} max={to || undefined} onChange={setFrom} /></div>
+        <div><label htmlFor="ud-to" style={{ marginTop: 0 }}>To</label><DatePicker id="ud-to" ariaLabel="To" clearable placeholder="Any date" value={to} min={from || undefined} onChange={setTo} /></div>
         {(from || to) && <button className="btn btn-ghost btn-sm" onClick={() => { setFrom(''); setTo(''); }}>Clear dates</button>}
       </div>
       <div className="card" style={{ padding: 0, overflow: 'hidden' }}>

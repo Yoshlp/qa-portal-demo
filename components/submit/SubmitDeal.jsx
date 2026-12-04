@@ -9,6 +9,7 @@ import { api } from '../../lib/api';
 import { logActivity } from '../../lib/activity';
 import { localDateStr, IMPACT_MAP, SUBMISSION_TYPES } from '../../lib/constants';
 import SearchableDropdown from '../ui/SearchableDropdown';
+import DatePicker from '../ui/DatePicker';
 import CountUp from '../ui/CountUp';
 import { toast } from '../ui/Toast';
 
@@ -201,7 +202,7 @@ export default function SubmitDeal({ editDeal, onDone, onNavigate }) {
             </div>
             <div>
               <label htmlFor="f-date">Work date</label>
-              <input id="f-date" type="date" value={f.date} max={localDateStr(new Date())} onChange={e => set('date', e.target.value)} style={invalid('date')} />
+              <DatePicker block id="f-date" ariaLabel="Work date" value={f.date} max={localDateStr(new Date())} onChange={v => set('date', v)} style={invalid('date')} />
               {!errors.date && <div className="field-hint">The day the analyst completed the case.</div>}
               <Err k="date" />
             </div>

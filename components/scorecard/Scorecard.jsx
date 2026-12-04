@@ -1,4 +1,5 @@
 'use client';
+import DatePicker from '../ui/DatePicker';
 import { useState, useMemo } from 'react';
 import { useData } from '../../hooks/useData';
 import { fmtD, filterDeals, ini, localDateStr } from '../../lib/constants';
@@ -161,8 +162,8 @@ export default function Scorecard() {
         </div>
         {period === 'custom' && (
           <div className="sc-row reveal">
-            <label className="sc-date">From <input type="date" value={from} max={to || undefined} onChange={e => setFrom(e.target.value)} /></label>
-            <label className="sc-date">To <input type="date" value={to} min={from || undefined} onChange={e => setTo(e.target.value)} /></label>
+            <div className="sc-date">From <DatePicker ariaLabel="From" value={from} max={to || undefined} onChange={setFrom} /></div>
+            <div className="sc-date">To <DatePicker ariaLabel="To" value={to} min={from || undefined} onChange={setTo} /></div>
           </div>
         )}
       </div>

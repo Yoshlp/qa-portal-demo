@@ -3,6 +3,7 @@ import { useState, useMemo, useEffect } from 'react';
 import { useData } from '../../hooks/useData';
 import { fmtD, ini, localDateStr } from '../../lib/constants';
 import SearchableDropdown from '../ui/SearchableDropdown';
+import DatePicker from '../ui/DatePicker';
 import Chart from '../ui/Chart';
 import CountUp from '../ui/CountUp';
 import Step from '../ui/Step';
@@ -92,9 +93,9 @@ function Dates({ value, onChange }) {
       {value.map((w, i) => (
         <div key={w.id || i} className={`pg-range ${i === n - 1 ? 'a' : 'b'}`}>
           <span className="pg-range-tag">{labelFor(n, i, w)}</span>
-          <input type="date" aria-label={`${labelFor(n, i, w)}: from`} value={w.from} max={w.to || undefined} onChange={e => set(i, { from: e.target.value })} />
+          <DatePicker ariaLabel={`${labelFor(n, i, w)}: from`} value={w.from} max={w.to || undefined} onChange={v => set(i, { from: v })} />
           <span className="pg-to">to</span>
-          <input type="date" aria-label={`${labelFor(n, i, w)}: to`} value={w.to} min={w.from || undefined} onChange={e => set(i, { to: e.target.value })} />
+          <DatePicker ariaLabel={`${labelFor(n, i, w)}: to`} value={w.to} min={w.from || undefined} onChange={v => set(i, { to: v })} />
           {n > 2 && <button className="pg-rm" onClick={() => onChange(value.filter((_, k) => k !== i))} aria-label={`Remove ${labelFor(n, i, w)}`} title="Remove period">×</button>}
         </div>
       ))}

@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import SearchableDropdown from '../ui/SearchableDropdown';
+import DatePicker from '../ui/DatePicker';
 import CountUp from '../ui/CountUp';
 import { useAuth } from '../../hooks/useAuth';
 import { localDateStr } from '../../lib/constants';
@@ -180,7 +181,7 @@ export default function ToDo() {
             {[['Today', day(0)], ['Tomorrow', day(1)], ['Next week', day(7)]].map(([l, v]) => (
               <button key={l} type="button" className={`chip${due === v ? ' on' : ''}`} aria-pressed={due === v} onClick={() => setDue(due === v ? '' : v)}>{l}</button>
             ))}
-            <input type="date" aria-label="Due date" className="chip-date" value={due} onChange={e => setDue(e.target.value)} />
+            <DatePicker pill clearable ariaLabel="Due date" placeholder="Pick a date" value={due} onChange={setDue} />
           </div>
           <div style={{ width: 150 }}>
             <SearchableDropdown id="todo-prio" ariaLabel="Priority" options={['High', 'Medium', 'Low']} value={priority} onChange={setPrio} allowBlank={false} />

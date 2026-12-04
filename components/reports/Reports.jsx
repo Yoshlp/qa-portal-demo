@@ -5,6 +5,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { localDateStr } from '../../lib/constants';
 import { logActivity } from '../../lib/activity';
 import SearchableDropdown from '../ui/SearchableDropdown';
+import DatePicker from '../ui/DatePicker';
 import Step from '../ui/Step';
 import { Tile } from '../ui/KpiTile';
 import { toast } from '../ui/Toast';
@@ -237,8 +238,8 @@ export default function Reports() {
         </div>
         {periodId === 'custom' && (
           <div className="rep-row">
-            <div><label htmlFor="r-from" style={{ marginTop: 0 }}>From</label><input id="r-from" type="date" value={custom.from} max={custom.to} onChange={e => setCustom(c => ({ ...c, from: e.target.value }))} style={{ width: 170 }} /></div>
-            <div><label htmlFor="r-to" style={{ marginTop: 0 }}>To</label><input id="r-to" type="date" value={custom.to} min={custom.from} onChange={e => setCustom(c => ({ ...c, to: e.target.value }))} style={{ width: 170 }} /></div>
+            <div><label htmlFor="r-from" style={{ marginTop: 0 }}>From</label><DatePicker id="r-from" ariaLabel="From" value={custom.from} max={custom.to} onChange={v => setCustom(c => ({ ...c, from: v }))} /></div>
+            <div><label htmlFor="r-to" style={{ marginTop: 0 }}>To</label><DatePicker id="r-to" ariaLabel="To" value={custom.to} min={custom.from} onChange={v => setCustom(c => ({ ...c, to: v }))} /></div>
           </div>
         )}
         <div className="rep-row">
