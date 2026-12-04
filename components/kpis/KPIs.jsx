@@ -643,6 +643,9 @@ function AnalystKPIs({ weekOffset, setWeekOffset }) {
   const { S } = useData();
   const [sort, setSort] = useState({ key: 'default', dir: 1 });
   const [hover, setHover] = useState(null);
+  const [view, setView] = useState('cards');
+  const [status, setStatus] = useState('all');
+  const [q, setQ] = useState('');
   const { monday, friday } = useMemo(() => getWeekBounds(weekOffset), [weekOffset]);
   const prevBounds = useMemo(() => getWeekBounds(weekOffset - 1), [weekOffset]);
   const isFuture = weekOffset > 0;
@@ -677,6 +680,10 @@ function AnalystKPIs({ weekOffset, setWeekOffset }) {
       return (typeof x === 'string' ? x.localeCompare(y) : x - y) * sort.dir;
     });
   }, [rows, sort]);
+  const statusOf = r => r.passed === 4 ? 'ok' : r.passed === 3 ? 'watch' : 'bad';
+  const shownRows = useMemo(() => sorted.filter(r => (status === 'all' || statusOf(r) === status) && (!q.trim() || r.name.toLowerCase().includes(q.trim().toLowerCase()))), [sorted, status, q]);
+  const counts = useMemo(() => ({ all: rows.length, ok: rows.filter(r => statusOf(r) === 'ok').length, watch: rows.filter(r => statusOf(r) === 'watch').length, bad: rows.filter(r => statusOf(r) === 'bad').length }), [rows]);
+  const SORTS = [['default', 'Needs attention first'], ['name', 'Name'], ['rate', 'Issue rate'], ['mins', 'Handling time'], ['hrs', 'Turnaround'], ['total', 'Reviews']];
   const setSortKey = key => setSort(s => s.key === key ? { key, dir: -s.dir } : { key, dir: key === 'name' ? 1 : -1 });
 
   const Th = ({ k, children, num }) => (
@@ -701,6 +708,17 @@ function AnalystKPIs({ weekOffset, setWeekOffset }) {
     return <span className={`kp-trend ${diff < 0 ? 'ok' : 'bad'}`} title="Compared with the previous week">{diff < 0 ? '▼' : '▲'}</span>;
   };
 
+  // A metric with a bar scaled to 150% of the target, so the tick shows where the target sits
+  const Gauge = ({ label, shown, value, target, unit = '', ok, trend }) => (
+    <div className="kp-g">
+      <div className="kp-g-top"><span>{label}</span><b className={value == null ? '' : ok ? 'ok' : 'bad'}>{shown}{value != null && unit}{trend}</b></div>
+      <div className="kp-g-bar">
+        {value != null && <div className={ok ? 'ok' : 'bad'} style={{ width: `${Math.min(100, (value / (target * 1.5)) * 100)}%` }} />}
+        <i title={`Target ${target}${unit}`} />
+      </div>
+    </div>
+  );
+
   return (
     <div>
       <WeekNav weekOffset={weekOffset} setWeekOffset={setWeekOffset} monday={monday} friday={friday} />
@@ -724,7 +742,55 @@ function AnalystKPIs({ weekOffset, setWeekOffset }) {
       {!isFuture && !rows.length && <div className="card empty">No reviews logged this week yet. Use the arrows to look back.</div>}
 
       {rows.length > 0 && (
+        <div className="kp-toolbar kp-tools">
+          <div className="seg" role="group" aria-label="Status">
+            {[['all', 'All'], ['ok', 'On track'], ['watch', 'Watch'], ['bad', 'Needs coaching']].map(([v, l]) => (
+              <button key={v} className={status === v ? 'active' : ''} aria-pressed={status === v} onClick={() => setStatus(v)}>{l} <span className="seg-n">{counts[v]}</span></button>
+            ))}
+          </div>
+          <div className="kp-filter">
+            <div className="search-bar" style={{ minWidth: 170, width: 190 }}>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+              <input aria-label="Search analysts" placeholder="Search analyst" value={q} onChange={e => setQ(e.target.value)} />
+            </div>
+            {view === 'cards' && (
+              <div style={{ width: 190 }}>
+                <SearchableDropdown ariaLabel="Sort by" options={SORTS.map(([v, l]) => ({ value: v, label: l }))} value={sort.key}
+                  onChange={v => setSort({ key: v || 'default', dir: v === 'name' || v === 'default' ? 1 : -1 })} allowBlank={false} searchable={false} />
+              </div>
+            )}
+            <div className="seg" role="group" aria-label="View">
+              <button className={view === 'cards' ? 'active' : ''} aria-pressed={view === 'cards'} onClick={() => setView('cards')}>Cards</button>
+              <button className={view === 'table' ? 'active' : ''} aria-pressed={view === 'table'} onClick={() => setView('table')}>Table</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {rows.length > 0 && (
         <div className="kp-split ov-row">
+          {view === 'cards' ? (
+            <div className="kp-cards">
+              {shownRows.map((r, i) => {
+                const st = statusOf(r);
+                return (
+                  <article key={r.name} className={`kp-acard ${st}${hover === r.name ? ' hl' : ''}`} style={{ '--d': `${Math.min(i, 8) * 40}ms` }}
+                    onMouseEnter={() => setHover(r.name)} onMouseLeave={() => setHover(null)}>
+                    <header>
+                      <div className="av">{ini(r.name)}</div>
+                      <div className="kp-acard-id"><div className="kp-acard-name">{r.name}</div><div className="kp-acard-sub">{r.total} review{r.total !== 1 ? 's' : ''} · {r.passed}/4 targets met</div></div>
+                      <span className={`badge ${st === 'ok' ? 'b-green' : st === 'watch' ? 'b-amber' : 'b-red'}`}>{st === 'ok' ? 'On track' : st === 'watch' ? 'Watch' : 'Needs coaching'}</span>
+                    </header>
+                    <Gauge label="Issue rate" shown={`${r.rate}`} unit="%" value={r.rate} target={ISSUE_RATE_TARGET} ok={r.checks[0]} trend={trendOf(r.rate, r.prev?.rate)} />
+                    <Gauge label="High impact" shown={r.high} value={r.high} target={HIGH_IMPACT_MAX} ok={r.checks[1]} />
+                    <Gauge label="Handling time" shown={r.mins != null ? Math.round(r.mins) : '—'} unit=" min" value={r.mins} target={HANDLE_TARGET} ok={r.checks[2]} trend={trendOf(r.mins, r.prev?.mins)} />
+                    <Gauge label="Turnaround" shown={r.hrs != null ? r.hrs.toFixed(1) : '—'} unit=" h" value={r.hrs} target={CYCLE_TARGET} ok={r.checks[3]} trend={trendOf(r.hrs, r.prev?.hrs)} />
+                  </article>
+                );
+              })}
+              {shownRows.length === 0 && <div className="card empty" style={{ gridColumn: '1 / -1' }}>No analysts match this filter.</div>}
+            </div>
+          ) : (
           <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
             <div style={{ padding: '18px 20px 12px' }}>
               <div className="card-title" style={{ marginBottom: 4 }}>Analyst targets this week</div>
@@ -742,7 +808,7 @@ function AnalystKPIs({ weekOffset, setWeekOffset }) {
                   <Th k="passed">Status</Th>
                 </tr></thead>
                 <tbody>
-                  {sorted.map(r => {
+                  {shownRows.map(r => {
                     const status = r.passed === 4 ? ['On track', 'b-green'] : r.passed === 3 ? ['Watch', 'b-amber'] : ['Needs coaching', 'b-red'];
                     return (
                       <tr key={r.name} className={hover === r.name ? 'hl' : ''} onMouseEnter={() => setHover(r.name)} onMouseLeave={() => setHover(null)}>
@@ -761,7 +827,9 @@ function AnalystKPIs({ weekOffset, setWeekOffset }) {
             </div>
           </div>
 
-          <div className="card">
+          )}
+
+          <div className="card kp-chart">
             <div className="card-title" style={{ marginBottom: 4 }}>Quality and speed</div>
             <div className="step-sub" style={{ marginBottom: 12 }}>Bottom left is fast and accurate. The dashed lines are the targets.</div>
             <Chart
