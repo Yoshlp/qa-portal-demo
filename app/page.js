@@ -7,6 +7,7 @@ import { logActivity } from '../lib/activity';
 import { ini } from '../lib/constants';
 import { DEMO_USERS, FEATURED_LOGINS, DEMO_PASSWORD } from '../lib/demoData';
 import Logo from '../components/ui/Logo';
+import LoginBackdrop from '../components/ui/LoginBackdrop';
 
 const FEATURED = FEATURED_LOGINS.map(u => DEMO_USERS.find(x => x.username === u)).filter(Boolean);
 const ROLE_LABEL = { admin: 'Admin', user: 'Reviewer', viewer: 'Team leader' };
@@ -54,6 +55,7 @@ export default function LoginPage() {
   return (
     <div className="login-screen">
       <aside className="login-aside">
+        <LoginBackdrop />
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <Logo size={34} variant="light" pulse={0} />
           <div className="side-name">QA Portal</div>

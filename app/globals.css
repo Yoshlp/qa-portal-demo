@@ -1104,3 +1104,14 @@ body.dark .st-you{color:#0B1311}
 .ug-hit-page{font-size:11.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--accent-ink)}
 @media (max-width:760px){.ug-overlay{padding:0}.ug-panel{border-radius:0;height:100%}.ug-main{flex-direction:column}.ug-nav{width:auto;flex-direction:row;overflow-x:auto;border-right:none;border-bottom:1px solid var(--line-2);padding:8px}.ug-nav-i{white-space:nowrap}.ug-head{flex-wrap:wrap}.ug-search{margin-left:0;order:3;width:100%}.ug-search input{width:100%}.ug-body{padding:18px 16px 32px}}
 @media (prefers-reduced-motion:reduce){.ug-overlay,.ug-panel,.ug-body,.ug-tool{animation:none}}
+
+/* ── Sign-in backdrop ── */
+.login-aside{position:relative;overflow:hidden;background:radial-gradient(900px 620px at 15% 115%,rgba(var(--accent-rgb),.34),transparent 62%),radial-gradient(700px 520px at 105% -5%,rgba(120,205,172,.14),transparent 60%),linear-gradient(160deg,color-mix(in srgb,var(--side) 88%,#000) 0%,var(--side) 55%,color-mix(in srgb,var(--side) 90%,var(--accent)) 100%)}
+.login-canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+.login-aside>*:not(canvas){position:relative;z-index:1}
+.login-aside::after{content:'';position:absolute;inset:0;pointer-events:none;z-index:0;background:linear-gradient(90deg,transparent 70%,rgba(0,0,0,.18))}
+.login-panel{position:relative;--px:70%;--py:35%;--glow:0;overflow:hidden}
+.login-panel::before{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle,rgba(var(--accent-rgb),.5) 1.1px,transparent 1.7px) 0 0/26px 26px;-webkit-mask-image:radial-gradient(300px circle at var(--px) var(--py),#000,transparent 72%);mask-image:radial-gradient(300px circle at var(--px) var(--py),#000,transparent 72%);opacity:calc(.25 + .75 * var(--glow));transition:opacity .4s}
+.login-panel::after{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(420px circle at var(--px) var(--py),rgba(var(--accent-rgb),.10),transparent 70%);opacity:var(--glow);transition:opacity .4s}
+.login-box{position:relative;z-index:1}
+@media (hover:none){.login-panel::before{opacity:.35}.login-panel::after{display:none}}
