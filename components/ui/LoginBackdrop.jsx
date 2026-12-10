@@ -46,7 +46,7 @@ export default function LoginBackdrop() {
       const ox = (mouse.x - W / 2) / W, oy = (mouse.y - H / 2) / H;
       // soft light that follows the pointer
       const g = ctx.createRadialGradient(mouse.x, mouse.y, 0, mouse.x, mouse.y, 280);
-      g.addColorStop(0, `rgba(120,225,180,${0.07 + 0.22 * mouse.on})`);
+      g.addColorStop(0, `rgba(120,225,180,${0.06 + 0.13 * mouse.on})`);
       g.addColorStop(1, 'rgba(120,225,180,0)');
       ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
 
@@ -55,7 +55,11 @@ export default function LoginBackdrop() {
           n.x += n.vx * dt; n.y += n.vy * dt; n.p += dt * 1.2;
           // gentle pull toward the pointer
           const dx = mouse.x - n.x, dy = mouse.y - n.y, d = Math.hypot(dx, dy);
-          if (mouse.on > 0.05 && d < R && d > 1) { const f = (1 - d / R) * 95 * mouse.on; n.x += (dx / d) * f * dt; n.y += (dy / d) * f * dt; }
+          if (mouse.on > 0.05 && d < R && d > 1) {
+            const RING = 90;   // nodes settle around this distance, so they never pile up under the pointer
+            const f = (d > RING ? (1 - d / R) * 42 : -(1 - d / RING) * 190) * mouse.on;
+            n.x += (dx / d) * f * dt; n.y += (dy / d) * f * dt;
+          }
           if (n.x < -20) n.x = W + 20; else if (n.x > W + 20) n.x = -20;
           if (n.y < -20) n.y = H + 20; else if (n.y > H + 20) n.y = -20;
         }
@@ -73,20 +77,25 @@ export default function LoginBackdrop() {
       }
       const P = n => ({ x: n.x - ox * 46 * n.z, y: n.y - oy * 46 * n.z });
       ctx.lineWidth = 1;
+      const deg = new Uint8Array(nodes.length);
+      const near4 = new Set(nodes.map((n, i) => [Math.hypot(P(n).x - mouse.x, P(n).y - mouse.y), i]).sort((a, b) => a[0] - b[0]).slice(0, 4).map(x => x[1]));
       for (let i = 0; i < nodes.length; i++) {
         const a = P(nodes[i]);
         for (let j = i + 1; j < nodes.length; j++) {
+          if (deg[i] >= 3) break;
+          if (deg[j] >= 3) continue;
           const b = P(nodes[j]), d = Math.hypot(a.x - b.x, a.y - b.y);
           if (d < LINK) {
+            deg[i]++; deg[j]++;
             const near = Math.max(0, 1 - Math.hypot((a.x + b.x) / 2 - mouse.x, (a.y + b.y) / 2 - mouse.y) / R) * mouse.on;
-            ctx.strokeStyle = `rgba(150,230,196,${(1 - d / LINK) * (0.2 + 0.7 * near)})`;
+            ctx.strokeStyle = `rgba(150,230,196,${(1 - d / LINK) * (0.18 + 0.45 * near)})`;
             ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
           }
         }
         // links from the pointer to close nodes
         const dm = Math.hypot(a.x - mouse.x, a.y - mouse.y);
-        if (mouse.on > 0.05 && dm < R) {
-          ctx.strokeStyle = `rgba(190,245,220,${(1 - dm / R) * 0.8 * mouse.on})`;
+        if (mouse.on > 0.05 && dm < R && near4.has(i)) {
+          ctx.strokeStyle = `rgba(190,245,220,${(1 - dm / R) * 0.6 * mouse.on})`;
           ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(mouse.x, mouse.y); ctx.stroke();
         }
       }
@@ -98,8 +107,8 @@ export default function LoginBackdrop() {
         const glow = Math.max(0, 1 - dm / R) * mouse.on;
         const tw = 0.6 + 0.25 * Math.sin(n0.p);
         ctx.fillStyle = `rgba(200,244,224,${Math.min(1, tw + glow * 0.6)})`;
-        ctx.beginPath(); ctx.arc(n.x, n.y, n0.r + glow * 2.6, 0, 6.2832); ctx.fill();
-        if (glow > 0.25) { ctx.fillStyle = `rgba(150,235,200,${glow * 0.26})`; ctx.beginPath(); ctx.arc(n.x, n.y, n0.r + 10 * glow, 0, 6.2832); ctx.fill(); }
+        ctx.beginPath(); ctx.arc(n.x, n.y, n0.r + glow * 1.6, 0, 6.2832); ctx.fill();
+        if (glow > 0.25) { ctx.fillStyle = `rgba(150,235,200,${glow * 0.14})`; ctx.beginPath(); ctx.arc(n.x, n.y, n0.r + 6 * glow, 0, 6.2832); ctx.fill(); }
       }
     }
 
